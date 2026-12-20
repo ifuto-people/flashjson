@@ -103,6 +103,10 @@ const again = fj.decodeJsonbin(blob);
 
 同じリポジトリに Go、C、C++、C#、Java、PHP、Swift 用の読み取り実装があります。パッケージレジストリ向けに出しているのは Rust / Python / JavaScript です。
 
+## ドキュメント
+
+仕様と API は https://flashjson.mintlify.site にあります。ソースは `docs/` です。
+
 ## License
 
 [FlashJson License 1.0](LICENSE) — Copyright (c) 2026 ifuto-people

@@ -1,0 +1,47 @@
+---
+title: "FlashJson"
+description: "JSON テキストと .jsonbin を扱うパーサ。型注釈、正規化、独自バイナリ、Extension API を含みます。"
+icon: "bolt"
+---
+
+FlashJson は JSON の上位互換テキスト（`.json`）と、そのまま機械が読めるバイナリ（`.jsonbin`）を扱うパーサです。Rust 実装が本体で、Python と JavaScript には JSON と `.jsonbin` の読み書きだけを持つ小さな実装があります。
+
+<Columns cols={2}>
+  <Card title="クイックスタート" icon="play" href="/quickstart">
+    5 分で最初の 1 行を動かします。
+  </Card>
+  <Card title="構文" icon="code" href="/syntax/overview">
+    通常の JSON に何が足せるのかをまとめています。
+  </Card>
+  <Card title="バイナリ形式" icon="binary" href="/binary/jsonbin">
+    FJSN ヘッダと圧縮 ID の仕様です。
+  </Card>
+  <Card title="Extension API" icon="puzzle-piece" href="/extensions/overview">
+    パーサや型を追加するための口です。
+  </Card>
+</Columns>
+
+## 何が違うのか
+
+- 数値の精度を落とさない。`9007199254740993` はそのまま整数として保持されます。
+- 単位付きの数値（`3000ms`、`16GiB`）と型注釈（`as int32`）を持てます。
+- JSON Pointer（RFC 6901）と JCS（RFC 8785）に対応しています。
+- `.jsonbin` は JustPack で詰めたあと、zstd / LZ4 / deflate から選んで圧縮します。
+- アドオンでパーサ、整形、検証、クエリ、変換、シリアライザ、最適化、ミドルウェア、独自型、エラーハンドラを足せます。
+
+## 対応環境
+
+| 言語 | テキスト | `.jsonbin` | Extension API |
+| --- | --- | --- | --- |
+| Rust | 完全 | 完全 | あり |
+| Python | あり | あり | なし |
+| JavaScript | あり | あり | なし |
+| Go / C / C++ / C# / Java / PHP / Swift | 読み取り | 読み取り | なし |
+
+<Note>
+Python と JavaScript の実装は、FlashJson 独自の型注釈を評価しません。値としては読み飛ばし、JSON として取り出せます。
+</Note>
+
+## ライセンス
+
+[FlashJson License 1.0](/license) です。公開されたまま使えます。Core の改変と、改変版の再配布はできません。

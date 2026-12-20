@@ -1,0 +1,85 @@
+---
+title: "クイックスタート"
+description: "インストールして、JSON を読み、.jsonbin に詰めて、また戻します。"
+icon: "play"
+---
+
+<Steps>
+  <Step title="入れる">
+    <CodeGroup>
+    ```bash Cargo
+    cargo add flashjson
+    ```
+
+    ```bash pip
+    pip install flashjson
+    ```
+
+    ```bash npm
+    npm install flashjson
+    ```
+    </CodeGroup>
+  </Step>
+  <Step title="読む">
+    <CodeGroup>
+    ```rust Rust
+    let doc = flashjson::from_str("{\"a\":1}")?;
+    let text = flashjson::to_json(&doc)?;
+    ```
+
+    ```python Python
+    import flashjson
+
+    value = flashjson.parse('{"a":1}')
+    text = flashjson.to_json(value)
+    ```
+
+    ```javascript JavaScript
+    const fj = require("flashjson");
+
+    const value = fj.parse('{"a":1}');
+    const text = fj.toJson(value);
+    ```
+    </CodeGroup>
+  </Step>
+  <Step title="バイナリにする">
+    <CodeGroup>
+    ```rust Rust
+    let bin = flashjson::to_jsonbin(&doc)?;
+    let back = flashjson::parse_bytes(&bin, &flashjson::ParseOptions::default())?;
+    ```
+
+    ```python Python
+    blob = flashjson.encode_jsonbin(value, 0)
+    value = flashjson.decode_jsonbin(blob)
+    ```
+
+    ```javascript JavaScript
+    const blob = fj.encodeJsonbin(value, 0);
+    const again = fj.decodeJsonbin(blob);
+    ```
+    </CodeGroup>
+  </Step>
+  <Step title="型を書いてみる">
+    型注釈は Rust 実装だけが評価します。
+
+    ```text
+    @strict
+    {"timeout": 3000ms, "ratio": 0.4 as probability}
+    ```
+
+    `0.4 as probability` は 0 から 1 の範囲チェックを通ります。範囲外なら型エラーです。
+  </Step>
+</Steps>
+
+## ファイルを読む
+
+拡張子は `.json` と `.jsonbin` の 2 つだけです。`parse_file` は中身を見て自動で切り替えます。
+
+```rust
+let doc = flashjson::parse_file("data.jsonbin")?;
+```
+
+<Warning>
+`.flashjson` や `.json9` のような別名拡張子は扱いません。JSON として置くか、`.jsonbin` にしてください。
+</Warning>

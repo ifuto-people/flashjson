@@ -1,0 +1,37 @@
+---
+title: "JavaScript API"
+description: "flashjson パッケージの関数。"
+icon: "js"
+---
+
+```js
+const fj = require("flashjson");
+```
+
+## 関数
+
+| 関数 | 内容 |
+| --- | --- |
+| `parse(text)` | JSON / FlashJson テキストを読む |
+| `toJson(value)` | JSON 文字列にする |
+| `encodeJsonbin(value, compression = 0)` | `.jsonbin` にする |
+| `decodeJsonbin(buf)` | `.jsonbin` を読む |
+| `encodeJustpack(value)` | JustPack だけを書き出す |
+| `decodeJustpack(buf)` | JustPack を読む |
+
+## 使う
+
+```js
+const value = fj.parse('{"a":1}');
+const text = fj.toJson(value);
+const blob = fj.encodeJsonbin(value, 0);
+const again = fj.decodeJsonbin(blob);
+```
+
+`decodeJsonbin` は `Buffer` と `Uint8Array` のどちらも受け付けます。
+
+## 制約
+
+- 型注釈と単位は評価しません。
+- 整数は JavaScript の `Number` に収まる範囲で扱います。それを超える整数は文字列として読む必要があります。
+- Node.js でのみ動作します。ブラウザ向けのビルドはありません。

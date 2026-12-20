@@ -1,0 +1,104 @@
+---
+title: "型"
+description: "型注釈、プロファイル、代表的な型の一覧。"
+icon: "shapes"
+---
+
+型は `値 as 型` で付けます。`@strict` があると、すべての値に型が必要になります。
+
+```text
+@strict
+{"id": 1 as int32, "name": "x" as str}
+```
+
+## プロファイル
+
+型はプロファイルで 4 段階に分かれます。`@profile.core` では基本型だけが使えます。
+
+| プロファイル | 内容 |
+| --- | --- |
+| `core` | `int8`〜`int128`、浮動小数、`bool`、`str`、配列、`map`、`range` など |
+| `full` | 上記 + 通貨、地理、時刻、色、識別子など |
+| `sec` | `secret`、`tainted`、`encrypted`、`signed` |
+| `ml` | `matrix`、`tensor`、`bf16`、`complex`、`quaternion`、`dual` |
+
+## 整数と小数
+
+```text
+int8 int16 int32 int64 int128
+uint8 uint16 uint32 uint64 uint128
+i8 i16 i32 i64 i128
+u8 u16 u32 u64 u128
+f16 f32 f64
+bf16 f128 decimal<P>
+```
+
+`decimal<P>` は 10 進で P 桁の精度を持ちます。
+
+## 文字列
+
+```text
+str char ascii_char grapheme nonempty_string ascii cstring
+printable_string ia5_string numeric_string regex semver calver slug
+oid json_pointer json_path bcp47 iso3166_1 iso4217 e164 iban isbn issn
+hex base64
+```
+
+## 構造
+
+```text
+array<T> fixed_array<T, N> set<T> tuple<A, B> map<K, V> ordered_map<K, V>
+object bytes byte bitint<N> bitfield<N> flags<N>
+result<T, E> union<A, B> option<T>
+```
+
+## 制約
+
+型に条件を足せます。条件は `and` で連鎖します。
+
+```text
+@strict
+25 as int32 and range<0, 120>
+```
+
+代表的なもの:
+
+| 型 | 内容 |
+| --- | --- |
+| `range<lo, hi>` | 範囲 |
+| `len<n>` | 長さ |
+| `enum<A, B>` | 列挙 |
+| `const<値>` | 固定値 |
+| `match<正規表現>` | 正規表現一致 |
+| `starts_with<文字列>` / `ends_with` / `contains` | 前後・部分一致 |
+| `multiple_of<n>` | 倍数 |
+| `positive` / `negative` / `non_negative` | 符号 |
+| `finite` / `even` / `odd` | 有限・偶奇 |
+| `unique` / `sorted` / `contains_elem` | 配列向け |
+
+## ドメイン型
+
+```text
+port timestamp_s timestamp_ms timestamp_us timestamp_ns
+geopoint geojson_point geojson_polygon geojson_feature
+color_rgb color_rgba color_hsl color_oklch color_srgb color_linear
+currency money basis_points isin lei bic_swift dicom_uid
+snowflake_id minkey maxkey hlc_timestamp vector_clock
+g_counter pn_counter lww_register
+lat lon probability logprob embedding<N> unit_vec3
+smpte_timecode rational_fps interval measurement bio_signal
+ed25519_pubkey ed25519_sig merkle_root trace_id span_id
+nf4 int2 ternary roaring_bitmap bit_vec sparse_csr
+```
+
+## 型エイリアス
+
+```text
+@type.Port = int32 and range<1, 65535>
+@strict
+8080 as Port
+```
+
+## 未知の型
+
+未登録の型名は「未知の型です」というエラーになります。アドオンで追加できます。詳しくは [Extension API](/extensions/overview) を見てください。

@@ -1,0 +1,68 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "version": 2,
+  "name": "FlashJson",
+  "description": "JSON と .jsonbin を扱うパーサの仕様と API",
+  "colors": {
+    "primary": "#1F6FEB",
+    "light": "#4C9AFF",
+    "dark": "#0B3D91"
+  },
+  "logo": {
+    "light": "/logo.svg",
+    "dark": "/logo.svg"
+  },
+  "favicon": "/logo.svg",
+  "navigation": {
+    "groups": [
+      {
+        "group": "はじめに",
+        "icon": "rocket",
+        "pages": ["index", "quickstart", "install"]
+      },
+      {
+        "group": "構文",
+        "icon": "code",
+        "pages": [
+          "syntax/overview",
+          "syntax/literals",
+          "syntax/directives",
+          "syntax/types",
+          "syntax/anchors",
+          "syntax/generators"
+        ]
+      },
+      {
+        "group": "バイナリ形式",
+        "icon": "binary",
+        "pages": ["binary/jsonbin", "binary/justpack", "binary/frames"]
+      },
+      {
+        "group": "API",
+        "icon": "square-terminal",
+        "pages": ["api/rust", "api/python", "api/javascript", "api/other"]
+      },
+      {
+        "group": "Extension API",
+        "icon": "puzzle-piece",
+        "pages": [
+          "extensions/overview",
+          "extensions/guide",
+          "extensions/bus",
+          "extensions/limits"
+        ]
+      },
+      {
+        "group": "その他",
+        "icon": "circle-info",
+        "pages": ["license", "faq"]
+      }
+    ]
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/ifuto-people/flashjson"
+    }
+  }
+}

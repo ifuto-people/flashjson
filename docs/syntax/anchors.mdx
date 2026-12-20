@@ -1,0 +1,67 @@
+---
+title: "アンカーとパッチ"
+description: "値の再利用、環境変数、差分パッチの適用。"
+icon: "link"
+---
+
+## アンカー
+
+`&名前` で値を定義し、`*名前` で参照します。
+
+```text
+@no-as-any
+{
+  "base": &cpu { "mem": 16 },
+  "gpu": { ...*cpu, "gpus": 4 }
+}
+```
+
+`...*cpu` はオブジェクトの展開です。展開先のキーと衝突した場合は後勝ちです。
+
+参照が循環するとエラーになります。深さと展開回数には上限があります（`@max_anchor_depth`、`@max_alias_expansions`）。
+
+## 環境変数
+
+`$env("NAME")` で環境変数を読みます。既定では禁止されていて、`@allow_env` が必要です。
+
+```text
+@allow_env.true
+{"port": $env("PORT", 8080)}
+```
+
+第 2 引数は既定値です。
+
+## パッチ
+
+`@diff` を付けると、`patch` ブロックを適用できます。
+
+```text
+@diff
+@no-as-any
+{"timeout": 1, "tags": ["a"]}
+patch {
+  set "timeout" = 5;
+  del "old";
+  append "tags" = "prod";
+}
+```
+
+| 命令 | 内容 |
+| --- | --- |
+| `set <ptr> = 値` | 置き換え |
+| `del <ptr>` | 削除 |
+| `append <ptr> = 値` | 配列に追加 |
+
+ポインタは JSON Pointer です。
+
+## ドキュメントコメント
+
+`///` で書いた行は、直後の値のドキュメントとして保持されます。
+
+```text
+@no-as-any
+/// timeout in milliseconds
+{"ms": 1}
+```
+
+`node.doc` から取り出せます。

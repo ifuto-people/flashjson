@@ -1,0 +1,43 @@
+---
+title: "インストール"
+description: "レジストリから入れる方法と、リポジトリからビルドする方法。"
+icon: "download"
+---
+
+## パッケージレジストリ
+
+<CodeGroup>
+```bash Cargo
+cargo add flashjson
+```
+
+```bash pip
+pip install flashjson
+```
+
+```bash npm
+npm install flashjson
+```
+</CodeGroup>
+
+Rust は依存クレートがありません。`rust-version = "1.85"`、edition は 2024 です。
+
+## リポジトリから
+
+```bash
+git clone https://github.com/ifuto-people/flashjson.git
+cd flashjson
+cargo test
+```
+
+## VS Code
+
+`.json` の強調表示、診断、整形、`.jsonbin` の展開を行う拡張があります。VSIX はリポジトリの `editors/vscode/` にあります。
+
+```bash
+code --install-extension editors/vscode/flashjson-1.0.1.vsix
+```
+
+## ビルド時の注意
+
+Windows では `unsafe` を禁止し、OS 乱数取得の 1 箇所だけを例外にしています。それ以外のプラットフォームでは `unsafe` を完全に禁じています。C の FFI を使う埋め込みをしたい場合は、この制約に引っかかります。

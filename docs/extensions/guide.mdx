@@ -1,0 +1,123 @@
+---
+title: "アドオンの書き方"
+description: "ミドルウェア、検証、整形、シリアライザの実例。"
+icon: "book-open"
+---
+
+## ミドルウェア
+
+読み込みの前後に割り込めます。`read` は生のテキストを受け取り、置き換えるか素通しするかを返します。
+
+```rust
+use flashjson::ext::{Addon, Manifest, MwAction, MwFn, MwInput, Registrar};
+use flashjson::Error;
+
+struct StripBom;
+
+impl MwFn for StripBom {
+    fn read(&self, input: MwInput<'_>) -> Result<MwAction, Error> {
+        match input.src.strip_prefix('\u{FEFF}') {
+            Some(rest) => Ok(MwAction::Replace(rest.to_string())),
+            None => Ok(MwAction::Continue),
+        }
+    }
+
+    fn write(&self, text: &str) -> Result<String, Error> {
+        Ok(text.to_string())
+    }
+}
+```
+
+`write` は出力側です。整形結果を受け取って、必要なら書き換えます。
+
+## 検証
+
+解析が終わったあとに木全体を検査します。複数のアドオンが登録されている場合、登録順に呼ばれます。
+
+```rust
+api.validator(|node: &flashjson::Node| {
+    if matches!(node.kind, flashjson::NodeKind::Array(_)) {
+        return Err(flashjson::Error::bare(
+            flashjson::ErrorKind::Ext,
+            "配列は許可されません",
+        ));
+    }
+    Ok(())
+});
+```
+
+## 整形
+
+`formatter("json", ...)` のように組み込みの名前を指定すると、標準の出力を差し替えられます。
+
+```rust
+api.formatter("json", |node: &flashjson::Node, _: &flashjson::EmitOpts| {
+    Ok(format!("/* custom */ {}", "null"))
+});
+```
+
+## シリアライザ
+
+`SerFn` は `encode` と `decode` の両方を実装します。
+
+```rust
+struct BlobSer;
+
+impl flashjson::ext::SerFn for BlobSer {
+    fn encode(&self, node: &flashjson::Node) -> Result<Vec<u8>, flashjson::Error> {
+        match &node.kind {
+            flashjson::NodeKind::Str(s) => {
+                let mut out = b"BLOB".to_vec();
+                out.extend_from_slice(s.as_bytes());
+                Ok(out)
+            }
+            _ => Err(flashjson::Error::bare(
+                flashjson::ErrorKind::Ext,
+                "文字列が必要です",
+            )),
+        }
+    }
+
+    fn decode(&self, bytes: &[u8]) -> Result<flashjson::Node, flashjson::Error> {
+        if !bytes.starts_with(b"BLOB") {
+            return Err(flashjson::Error::bare(
+                flashjson::ErrorKind::Ext,
+                "BLOB ではありません",
+            ));
+        }
+        let s = std::str::from_utf8(&bytes[4..]).unwrap();
+        Ok(flashjson::Node::new(
+            flashjson::NodeKind::Str(s.into()),
+            flashjson::Span::new(0, 0),
+        ))
+    }
+}
+```
+
+## エラーハンドラ
+
+アドオン内で出たエラーを書き換えられます。`ErrorKind::Ext` 以外の種類に変えると、コアのエラーとして扱われます。
+
+```rust
+api.error_handler(|e: flashjson::Error| {
+    if e.message.contains("配列は許可されません") {
+        flashjson::Error::bare(flashjson::ErrorKind::Ext, "array.denied")
+    } else {
+        e
+    }
+});
+```
+
+## 依存関係
+
+`Manifest::depends` に ID を並べると、そのアドオンが先に登録されていることを要求します。
+
+```rust
+Manifest {
+    id: "acme.extra".into(),
+    version: "1.0.0".into(),
+    depends: vec!["acme.json".into()],
+}
+```
+
+依存先が未登録なら `install` が失敗します。依存されている側を `uninstall` しようとしても失敗します。

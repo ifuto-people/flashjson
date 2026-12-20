@@ -1,0 +1,32 @@
+---
+title: "その他の言語"
+description: "Go、C、C++、C#、Java、PHP、Swift の実装。"
+icon: "code-branch"
+---
+
+リポジトリの `libs/` に、読み取り専用の実装があります。いずれも JSON と `.jsonbin` を読めますが、FlashJson の型注釈は評価しません。
+
+| 言語 | 場所 | 内容 |
+| --- | --- | --- |
+| Go | `libs/go` | 読み取りとテスト |
+| C | `libs/c` | ヘッダとソース |
+| C++ | `libs/cpp` | ヘッダのみ |
+| C# | `libs/csharp` | 読み取りと `.jsonbin` |
+| Java | `libs/java` | 単一ファイル |
+| PHP | `libs/php` | 読み取りと `.jsonbin` |
+| Swift | `libs/swift` | 読み取り |
+
+## 共通の検証
+
+`target/` に置いた golden ファイル（`golden.jsonbin`、`golden.zstd.jsonbin`、`golden.lz4.jsonbin`、`golden.deflate.jsonbin`）を各言語のテストが読み、Rust 実装と同じ値になることを確認します。
+
+```bash
+cargo test --test cross
+```
+
+このテストが golden を書き出します。言語ごとのテストはそれを読むだけです。
+
+## 対応していないもの
+
+- 書き込み（`.jsonbin` の生成）は Rust、Python、JavaScript のみです。
+- Extension API は Rust のみです。

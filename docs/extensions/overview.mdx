@@ -1,0 +1,93 @@
+---
+title: "Extension API"
+description: "アドオンでパーサ、型、シリアライザを追加する。"
+icon: "puzzle-piece"
+---
+
+Extension API は `flashjson::ext` にあります。アドオンは 1 つの trait を実装し、`install` で登録します。
+
+```rust
+use flashjson::ext::{install, Addon, Manifest, Registrar};
+
+struct MyAddon;
+
+impl Addon for MyAddon {
+    fn manifest(&self) -> Manifest {
+        Manifest {
+            id: "acme.json".into(),
+            version: "1.0.0".into(),
+            depends: vec![],
+        }
+    }
+
+    fn register(&self, api: &mut Registrar) {
+        // ここでスロットを登録する
+    }
+}
+
+install(MyAddon)?;
+```
+
+## スロット
+
+| スロット | 登録メソッド | 役割 |
+| --- | --- | --- |
+| Parser | `parser` / `parser_fn` | 入力を見て独自形式として読む |
+| Formatter | `formatter(name, f)` | `to_json` / `to_flashjson` の出力を差し替える |
+| Validator | `validator(f)` | 解析後に木全体を検査する |
+| Query | `query(name, f)` | 検索・抽出 |
+| Converter | `converter(name, f)` | 他形式への変換 |
+| Serializer | `serializer(name, f)` | 独自のバイナリ入出力 |
+| Optimizer | `optimizer(f)` | 解析後の書き換え |
+| Middleware | `middleware(f)` | 読み書きの前後処理 |
+| Custom Type | `custom_type(name, f)` | `as name` を評価する |
+| Error Handler | `error_handler(f)` | エラーの書き換え |
+
+## 呼び出し側の関数
+
+登録したものは、それぞれ対応する公開関数から呼びます。
+
+| 関数 | 内容 |
+| --- | --- |
+| `ext::query(&node, lang, expr)` | クエリ |
+| `ext::convert(&node, format)` | 変換 |
+| `ext::serialize(name, &node)` | シリアライズ |
+| `ext::deserialize(name, &bytes)` | デシリアライズ |
+| `ext::custom(type_id, node)` | 独自型の値を作る |
+| `ext::custom_id(&node)` / `custom_data(&node)` | 独自型の取り出し |
+| `ext::installed()` | 登録済みアドオン一覧 |
+| `ext::uninstall(id)` | 解除 |
+| `ext::license()` / `api_version()` | ライセンスと API 版 |
+
+## 名前の付け方
+
+`formatter`、`query`、`converter`、`serializer` の名前は、アドオン ID が自動で前置されます。
+
+```rust
+// id が "acme.json" のアドオンが
+api.serializer("blob", f);
+
+// 呼ぶときは
+flashjson::ext::serialize("acme.json.blob", &node)?;
+```
+
+名前にドットを含める場合、自分の ID で始まっていないと登録されません。
+
+## 独自型
+
+`custom_type` で登録した名前は、`as` の型としてそのまま使えます。
+
+```text
+@strict
+"tag:1" as tagid
+```
+
+型の評価は `TypeFn::check` に来ます。`Node` を検査し、合わなければエラーを返します。
+
+値を作るときは `custom` を使います。
+
+```rust
+let node = flashjson::ext::custom("acme.json.tagid", value)?;
+```
+
+これは `{"$fj.type": "...", "$fj.data": ...}` というオブジェクトになります。`custom_id` と `custom_data` で取り出せます。
