@@ -1,0 +1,68 @@
+---
+title: "FlashJson"
+description: "A parser for JSON and .jsonbin, with type annotations, canonicalization, a custom binary form, and an Extension API."
+icon: "bolt"
+---
+
+FlashJson parses JSON text (`.json`) and a binary form (`.jsonbin`) that machines can read directly. The Rust crate is the core. Python and JavaScript ship smaller implementations that read and write JSON and `.jsonbin` only.
+
+**Source Available.** You can read the source, but this is not open source. You may use it as published. You may not modify the core or redistribute a modified copy. The full text is in `LICENSE`.
+
+<Columns cols={2}>
+  <Card title="Syntax" icon="code" href="/syntax">
+    What is added on top of plain JSON.
+  </Card>
+  <Card title="Binary format" icon="binary" href="/binary">
+    FJSN header, JustPack, DS frames.
+  </Card>
+  <Card title="API" icon="square-terminal" href="/api">
+    Rust, Python, JavaScript, and others.
+  </Card>
+  <Card title="Internals" icon="sitemap" href="/internals">
+    Modules, compression, security, tests.
+  </Card>
+</Columns>
+
+## What is different
+
+- Numbers keep their precision. `9007199254740993` stays an integer.
+- Values can carry units (`3000ms`, `16GiB`) and type annotations (`as int32`).
+- JSON Pointer (RFC 6901) and JCS (RFC 8785) are supported.
+- `.jsonbin` packs values with JustPack, then compresses with zstd, LZ4, or deflate.
+- Addons can add parsers, formatters, validators, queries, converters, serializers, optimizers, middleware, custom types, and error handlers.
+
+## Support
+
+| Language | Text | `.jsonbin` | Extension API |
+| --- | --- | --- | --- |
+| Rust | Full | Full | Yes |
+| Python | Yes | Yes | No |
+| JavaScript | Yes | Yes | No |
+| Go / C / C++ / C# / Java / PHP / Swift | Read | Read | No |
+
+<Note>
+The Python and JavaScript builds do not evaluate FlashJson type annotations. They skip them and return the value as JSON.
+</Note>
+
+## Install
+
+```bash
+cargo add flashjson
+pip install flashjson
+npm install flashjson
+```
+
+Only two extensions are recognised: `.json` and `.jsonbin`. Names like `.flashjson` and `.json9` are not handled.
+
+## First line
+
+```rust
+let doc = flashjson::from_str("{\"a\":1}")?;
+let text = flashjson::to_json(&doc)?;
+let bin = flashjson::to_jsonbin(&doc)?;
+let back = flashjson::parse_bytes(&bin, &flashjson::ParseOptions::default())?;
+```
+
+## License
+
+[FlashJson License 1.0](https://github.com/ifuto-people/flashjson/blob/main/LICENSE) — Source Available, not open source. Copyright (c) 2026 ifuto-people

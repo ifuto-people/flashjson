@@ -1,0 +1,150 @@
+---
+title: "構文"
+description: "宣言、リテラル、単位、型、アンカー、ジェネレータ。"
+icon: "code"
+---
+
+FlashJson のテキストは、宣言（`@...`）を先頭に置き、そのあとに値が続きます。宣言がなければ通常の JSON として読まれます。
+
+```text
+@strict
+@profile.core
+{"a": 1 as int32}
+```
+
+## 素の JSON との違い
+
+| 項目 | 宣言なし | 変える宣言 |
+| --- | --- | --- |
+| コメント | 不可 | `@allow_comments` |
+| 末尾カンマ | 不可 | `@trailing_comma.true` |
+| 数値区切り `1_000` | 可 | `@compat.json` で禁止 |
+| 16 進・2 進・8 進 | 可 | `@compat.json` で禁止 |
+| 単一引用符 | 不可 | `@allow_single_quotes` |
+| 生文字列 `r"..."` | 可 | `@compat.json` で禁止 |
+| 複数行文字列 | 可 | `@compat.json` で禁止 |
+| 重複キー | エラー | `@duplicate_keys.overwrite` |
+
+## 主な宣言
+
+| 宣言 | 効果 |
+| --- | --- |
+| `@strict` | すべての値に型注釈を要求する |
+| `@no-as-any` | `as any` を禁止する |
+| `@warn_only` | エラーを警告に落とす |
+| `@compat.json` / `@compat.json5` | 入力の許容範囲を固定する |
+| `@profile.core` / `.full` / `.sec` / `.ml` | 使える型の段階 |
+| `@allow_env` | `$env("NAME")` を許可 |
+| `@binparse` | 読み込み時にバイナリ表現へ落とす |
+| `@compress.zstd` | `.jsonbin` の圧縮方式を固定 |
+| `@max_depth.64` | 深さの上限 |
+| `@max_size.10MiB` | 入力サイズの上限 |
+| `@type.NAME = 型` | 型エイリアス |
+| `@import "file.json"` | 別ファイルの取り込み |
+| `@diff` + `patch` | パッチの適用 |
+
+セキュリティ系（`@profile.sec` が必要）:
+
+| 宣言 | 効果 |
+| --- | --- |
+| `@ban_proto_keys.true` | `__proto__` などのキーを拒否 |
+| `@ban_bidi_controls.true` | 双方向制御文字を拒否 |
+| `@bidi_policy.reject_all` | 値の中も含めて拒否 |
+| `@key_case.insensitive_deny` | 大小文字だけ違うキーを拒否 |
+| `@redact_secrets` | ログ用に秘密値を伏せる |
+| `@canonical.jcs` | RFC 8785 で正規化 |
+| `@unpaired_surrogate.reject` | 孤立サロゲートを拒否 |
+
+## 数値
+
+整数は任意精度です。`9007199254740993` もそのまま残ります。小数は 10 進のまま保持し、丸め方は `@rounding` で決まります（既定は `reject`）。範囲外の扱いは `@overflow` で決まります（`reject` / `clamp` / `promote` / `wrap`）。
+
+単位は数値の直後に空白なしで書きます。
+
+```text
+3000ms
+16GiB
+36.5C
+```
+
+`12foo` や `12as` のように解釈できない語が連結されているとエラーです。
+
+## 文字列タグ
+
+```text
+u"550e8400-e29b-41d4-a716-446655440000"
+ipv4"127.0.0.1"
+color"#AbC"
+```
+
+使えるタグは `sha256`、`semver`、`email`、`ipv4`、`ipv6`、`color`、`ulid`、`dur`、`hex`、`b64`、`re`、`d`、`t`、`u` です。
+
+## null
+
+`null` に型を付けるときは `null.int32` の形を使います。`null as int32` は「int32 に属せない」のでエラーです。理由を書きたいときは `null.str(redacted)` のようにします。
+
+## 型
+
+型は `値 as 型` で付けます。`@strict` があると全値に必要です。
+
+```text
+@strict
+{"id": 1 as int32, "name": "x" as str}
+```
+
+プロファイルは `core`（基本型）、`full`（通貨・地理・時刻・色・識別子）、`sec`（`secret`、`tainted`、`encrypted`、`signed`）、`ml`（`matrix`、`tensor`、`bf16`、`complex`、`quaternion`、`dual`）の 4 段階です。
+
+制約は `and` で連鎖します。
+
+```text
+@strict
+25 as int32 and range<0, 120>
+```
+
+代表的な制約は `range<lo, hi>`、`len<n>`、`enum<A, B>`、`const<値>`、`match<正規表現>`、`starts_with`、`ends_with`、`contains`、`multiple_of<n>`、`positive`、`negative`、`finite`、`even`、`odd`、`unique`、`sorted` です。
+
+ドメイン型には `port`、`timestamp_s`、`geopoint`、`color_rgb`、`currency`、`money`、`isin`、`lei`、`bic_swift`、`snowflake_id`、`lat`、`lon`、`probability`、`embedding<N>`、`ed25519_pubkey`、`trace_id` などがあります。
+
+## アンカー
+
+```text
+@no-as-any
+{
+  "base": &cpu { "mem": 16 },
+  "gpu": { ...*cpu, "gpus": 4 }
+}
+```
+
+`&名前` で定義し、`*名前` で参照します。`...*名前` はオブジェクトの展開です。循環はエラーで、深さと展開回数には上限があります。
+
+## ジェネレータ
+
+`;名前(...)` で値を生成します。
+
+```text
+{"id": ;uuid(), "at": ;now(), "n": ;random(seed=42, 1..=100)}
+```
+
+`;random`、`;pick`、`;uuid`、`;ulid`、`;nanoid`、`;hex`、`;base64`、`;bytes`、`;bool`、`;roll`、`;now`、`;upper`、`;lower`、`;trim`、`;len`、`;concat`、`;repeat`、`;join`、`;substr`、`;replace`、`;clamp`、`;abs`、`;min`、`;max`、`;sum`、`;floor`、`;ceil`、`;pow`、`;sha256`、`;env` があります。
+
+ジェネレータを含む文書は volatile として扱われ、`@binparse` のキャッシュ対象から外れます。
+
+## パッチ
+
+```text
+@diff
+@no-as-any
+{"timeout": 1, "tags": ["a"]}
+patch {
+  set "timeout" = 5;
+  del "old";
+  append "tags" = "prod";
+}
+```
+
+ポインタは JSON Pointer です。`move`、`copy`、`test` は未実装です。
+
+## 出力
+
+- `to_json` は素の JSON に戻します。単位や修飾子は落ちます。
+- `to_flashjson` は FlashJson の表現を保ちます。

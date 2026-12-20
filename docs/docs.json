@@ -15,48 +15,57 @@
   },
   "favicon": "/logo.svg",
   "navigation": {
-    "groups": [
+    "languages": [
       {
-        "group": "はじめに",
-        "icon": "rocket",
-        "pages": ["index", "quickstart", "install"]
-      },
-      {
-        "group": "構文",
-        "icon": "code",
-        "pages": [
-          "syntax/overview",
-          "syntax/literals",
-          "syntax/directives",
-          "syntax/types",
-          "syntax/anchors",
-          "syntax/generators"
+        "language": "ja",
+        "groups": [
+          { "group": "はじめに", "icon": "rocket", "pages": ["index"] },
+          { "group": "仕様", "icon": "book", "pages": ["syntax", "binary", "api", "internals"] }
         ]
       },
       {
-        "group": "バイナリ形式",
-        "icon": "binary",
-        "pages": ["binary/jsonbin", "binary/justpack", "binary/frames"]
-      },
-      {
-        "group": "API",
-        "icon": "square-terminal",
-        "pages": ["api/rust", "api/python", "api/javascript", "api/other"]
-      },
-      {
-        "group": "Extension API",
-        "icon": "puzzle-piece",
-        "pages": [
-          "extensions/overview",
-          "extensions/guide",
-          "extensions/bus",
-          "extensions/limits"
+        "language": "en",
+        "groups": [
+          { "group": "Getting started", "icon": "rocket", "pages": ["en/index"] },
+          {
+            "group": "Specification",
+            "icon": "book",
+            "pages": ["en/syntax", "en/binary", "en/api", "en/internals"]
+          }
         ]
       },
       {
-        "group": "その他",
-        "icon": "circle-info",
-        "pages": ["license", "faq"]
+        "language": "ko",
+        "groups": [
+          { "group": "시작하기", "icon": "rocket", "pages": ["ko/index"] },
+          {
+            "group": "사양",
+            "icon": "book",
+            "pages": ["ko/syntax", "ko/binary", "ko/api", "ko/internals"]
+          }
+        ]
+      },
+      {
+        "language": "it",
+        "groups": [
+          { "group": "Per iniziare", "icon": "rocket", "pages": ["it/index"] },
+          {
+            "group": "Specifica",
+            "icon": "book",
+            "pages": ["it/syntax", "it/binary", "it/api", "it/internals"]
+          }
+        ]
+      },
+      {
+        "language": "fr",
+        "groups": [
+          { "group": "Démarrage", "icon": "rocket", "pages": ["fr/index"] },
+          {
+            "group": "Spécification",
+            "icon": "book",
+            "pages": ["fr/syntax", "fr/binary", "fr/api", "fr/internals"]
+          }
+        ]
       }
     ]
   },

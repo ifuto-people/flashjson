@@ -1,0 +1,123 @@
+---
+title: "API"
+description: "Rust、Python、JavaScript、その他の言語の公開関数。"
+icon: "square-terminal"
+---
+
+## Rust
+
+| 関数 | 内容 |
+| --- | --- |
+| `from_str(&str)` | 文字列を読む |
+| `parse(&str)` | `from_str` の別名 |
+| `parse_with(&str, &ParseOptions)` | ファイル名などを渡す |
+| `parse_bytes(&[u8], &ParseOptions)` | `.jsonbin` かテキストかを自動判定 |
+| `parse_file(path)` | ファイルを読む |
+| `to_json(&Document)` | 素の JSON |
+| `to_flashjson(&Document)` | FlashJson 表現 |
+| `to_jsonbin(&Document)` | `.jsonbin`（自動圧縮） |
+| `to_jsonbin_with(&Document, u8)` | 圧縮 ID を指定 |
+| `ds_encode(seq, payload, with_rs)` | DS フレームを作る |
+| `ds_decode(bytes)` | DS フレームを読む |
+| `ds_crc16(data)` / `ds_crc32c(data)` | フレームの CRC |
+| `sha256(bytes)` / `hex32(&h)` | ハッシュ |
+
+```rust
+let doc = flashjson::from_str("{\"a\":1}")?;
+assert_eq!(doc.pointer("/a").unwrap().as_i64(), Some(1));
+let text = doc.to_json()?;
+let bin = flashjson::to_jsonbin(&doc)?;
+```
+
+`Document` は `pointer`、`try_set_pointer`、`warnings`、`is_binary`、`binary_stats`、`compress`、`to_value` を持ちます。`Node` は `as_i64`、`as_u64`、`as_f64`、`as_int_string`、`as_str`、`is_null`、`get_index`、`pointer` を持ちます。
+
+`Error` は `kind`、`message`、`line`、`column`、`offset` を持ちます。`ErrorKind` は `Lex`、`Parse`、`Type`、`Directive`、`Security`、`Limit`、`Assert`、`Io`、`Binary`、`Ext` の 10 種類です。
+
+`Runtime` は解析結果をキャッシュします。`from_str` などはプロセス共通のランタイムを使うので、同じ入力の 2 回目はキャッシュに当たります。ジェネレータや `@import` を含む文書はキャッシュされません。
+
+## Python
+
+```python
+import flashjson
+
+value = flashjson.parse('{"a": 1}')
+text = flashjson.to_json(value)
+blob = flashjson.encode_jsonbin(value, 0)
+value = flashjson.decode_jsonbin(blob)
+```
+
+| 関数 | 内容 |
+| --- | --- |
+| `parse(text)` | テキストを読む |
+| `to_json(value)` | JSON 文字列にする |
+| `encode_jsonbin(value, compression=0)` | `.jsonbin` にする |
+| `decode_jsonbin(buf)` | `.jsonbin` を読む |
+| `encode_justpack(value)` | JustPack だけを書き出す |
+| `decode_justpack(buf)` | JustPack を読む |
+
+型注釈と単位は評価しません。対応は Python 3.10 以上です。
+
+## JavaScript
+
+```js
+const fj = require("flashjson");
+
+const value = fj.parse('{"a":1}');
+const text = fj.toJson(value);
+const blob = fj.encodeJsonbin(value, 0);
+const again = fj.decodeJsonbin(blob);
+```
+
+| 関数 | 内容 |
+| --- | --- |
+| `parse(text)` | テキストを読む |
+| `toJson(value)` | JSON 文字列にする |
+| `encodeJsonbin(value, compression = 0)` | `.jsonbin` にする |
+| `decodeJsonbin(buf)` | `.jsonbin` を読む |
+| `encodeJustpack(value)` | JustPack だけを書き出す |
+| `decodeJustpack(buf)` | JustPack を読む |
+
+整数は `Number` に収まる範囲で扱います。それを超える整数は文字列として読む必要があります。Node.js のみで、ブラウザ向けビルドはありません。
+
+## その他の言語
+
+`libs/` に Go、C、C++、C#、Java、PHP、Swift の読み取り実装があります。いずれも JSON と `.jsonbin` を読めますが、型注釈は評価しません。
+
+`target/` の golden ファイル（`golden.jsonbin`、`golden.zstd.jsonbin`、`golden.lz4.jsonbin`、`golden.deflate.jsonbin`）を各言語のテストが読み、Rust 実装と同じ値になることを確認します。`cargo test --test cross` が golden を書き出します。
+
+書き込み（`.jsonbin` の生成）は Rust、Python、JavaScript のみです。Extension API は Rust のみです。
+
+## Extension API
+
+アドオンは `flashjson::ext::install` で登録します。スロットは Parser、Formatter、Validator、Query、Converter、Serializer、Optimizer、Middleware、Custom Type、Error Handler の 10 種類です。
+
+```rust
+use flashjson::ext::{install, Addon, Manifest, Registrar};
+
+struct MyAddon;
+
+impl Addon for MyAddon {
+    fn manifest(&self) -> Manifest {
+        Manifest { id: "acme.json".into(), version: "1.0.0".into(), depends: vec![] }
+    }
+    fn register(&self, api: &mut Registrar) {
+        api.serializer("blob", MyBlob);
+    }
+}
+
+install(MyAddon)?;
+```
+
+登録したものは `ext::query`、`ext::convert`、`ext::serialize`、`ext::deserialize` から呼びます。名前にはアドオン ID が自動で前置されます（例: `acme.json.blob`）。
+
+独自型は `custom_type` で登録すると `as 名前` として使えます。`ext::custom` で `{"$fj.type": ..., "$fj.data": ...}` の形の値を作れます。
+
+アドオン同士は `emit` / `subscribe` のバスで話せます。禁止事項は次の 5 つです。
+
+- Core 内部の書き換え
+- 内部メモリの直接操作
+- 非公開関数へのアクセス
+- ライセンス表示の変更
+- Extension API 自体の差し替え
+
+予約 ID は `flashjson`、`core`、`ext` と、それらで始まる名前です。

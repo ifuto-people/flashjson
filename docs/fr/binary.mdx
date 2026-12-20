@@ -1,0 +1,98 @@
+---
+title: "Format binaire"
+description: "En-tête .jsonbin, étiquettes JustPack, compression et trames DS."
+icon: "binary"
+---
+
+Il y a deux couches.
+
+1. **`.jsonbin`** — un en-tête de 16 octets suivi d'une charge JustPack compressée.
+2. **Trames DS** — un conteneur externe pour envoyer des fragments `.jsonbin`. Il porte un marqueur de synchronisation, des CRC et une correction d'erreur.
+
+## En-tête `.jsonbin`
+
+```text
+offset  size  champ
+0       4     magic "FJSN"
+4       1     version (1)
+5       1     flags
+6       1     compression id
+7       1     profile (4 bits bas) | layout (4 bits hauts)
+8       8     uncompressed length (u64, little endian)
+16      ...   payload
+```
+
+ID de compression : `0` aucune, `1` zstd (raw block), `2` LZ4 (block), `3` deflate (raw). Le `@compress.auto` par défaut essaie les trois et garde le plus court.
+
+```rust
+let doc = flashjson::from_str("{\"a\":1}")?;
+let bytes = flashjson::to_jsonbin(&doc)?;
+assert_eq!(&bytes[..4], b"FJSN");
+let back = flashjson::parse_bytes(&bytes, &flashjson::ParseOptions::default())?;
+```
+
+La longueur décompressée est plafonnée à 64 Mio. Un écart entre l'en-tête et la charge est une erreur.
+
+## JustPack
+
+JustPack dispose directement les valeurs JSON. Il s'appuie sur CBOR et ajoute des chaînes courtes compactées et des tableaux homogènes compactés.
+
+| Premier octet | Signification |
+| --- | --- |
+| `0x00`–`0x3F` | Entier de 0 à 63 |
+| `0x40`–`0x5F` | Chaîne courte sur 6 bits (longueur dans les 5 bits bas) |
+| `0x80`–`0x8F` | Table (longueur dans les 4 bits bas) |
+| `0x90`–`0x9F` | Tableau (longueur dans les 4 bits bas) |
+| `0xA0`–`0xBF` | Chaîne (longueur dans les 5 bits bas) |
+| `0xC0` | null |
+| `0xC2` / `0xC3` | false / true |
+| `0xCB` | Double (little endian) |
+| `0xCC`–`0xCF` | Entier non signé 8/16/32/64 |
+| `0xD0`–`0xD3` | Entier signé 8/16/32/64 |
+| `0xD9` / `0xDB` | Chaîne de longueur u8 / u32 |
+| `0xDC` | Tableau d'entiers homogène |
+| `0xDD` | Tableau d'entiers en delta |
+| `0xDE` / `0xDF` | Tableau / table de longueur u32 |
+| `0xE0`–`0xFF` | Entier de -32 à -1 |
+
+Les chaînes composées uniquement de `a`–`z`, `0`–`9`, `-` et `_` tiennent sur six bits par caractère. Les clés JSON entrent souvent dans cet alphabet, donc les noms de clés se réduisent bien.
+
+Les tableaux d'entiers de 16 éléments ou plus utilisent la largeur minimale contenant chaque élément (1, 2, 3 ou 4 octets). Si chaque delta est inférieur à 128, le tableau passe en deltas zigzag à longueur variable, ce qui compresse fortement les suites d'identifiants.
+
+<Note>
+`.jsonbin` sert à relire rapidement des valeurs équivalentes à du JSON. Il ne conserve ni annotations de type ni unités. Pour un aller-retour, utilisez `to_flashjson`.
+</Note>
+
+## Trames DS
+
+```text
++--------+------------------+------------------+--------+
+|  ASM   |      header      |       body       |  FECF  |
+| 4 octets |    16 octets   | variable         | 4 octets |
++--------+------------------+------------------+--------+
+```
+
+Le marqueur de synchronisation (ASM) est `1A CF FC 1D`. Le récepteur cherche une correspondance exacte, puis réessaie en tolérant jusqu'à trois bits erronés.
+
+L'en-tête fait 16 octets : version, drapeaux, numéro de séquence (u16), longueur de charge (u16), les 16 bits bas d'un hachage de schéma et un HeaderCRC (CRC-16/CCITT-FALSE).
+
+| Bit | Nom | Signification |
+| --- | --- | --- |
+| 0 | `FECF` | Un CRC32C final est présent |
+| 1 | `RS` | Codé Reed-Solomon |
+| 5 | `ILV` | Entrelacé |
+| 6 | `TMR` | En-tête triplé |
+
+- **TMR** : l'en-tête est écrit trois fois et le récepteur vote octet par octet. Une copie abîmée reste récupérable.
+- **ILV** : réordonnancement de profondeur 4 pour répartir les erreurs en rafale.
+- **RS** : RS(255, 223) sur GF(2^8), polynôme primitif `0x187`, racines du générateur de α^112 à α^143. Corrige jusqu'à 16 octets ; au-delà de 17, renvoie une erreur plutôt que des données corrompues.
+- **FECF** : CRC-32C (Castagnoli) sur toute la trame.
+
+```rust
+let frame = flashjson::ds_encode(3, b"abc", true)?;
+let (seq, payload) = flashjson::ds_decode(&frame)?;
+assert_eq!(seq, 3);
+assert_eq!(payload, b"abc");
+```
+
+La charge est limitée à 4096 octets. Cette trame n'est pas le format interne de `.jsonbin` ; c'est le conteneur externe pour l'envoi par fragments.

@@ -1,23 +1,25 @@
 ---
 title: "FlashJson"
-description: "JSON テキストと .jsonbin を扱うパーサ。型注釈、正規化、独自バイナリ、Extension API を含みます。"
+description: "JSON と .jsonbin を扱うパーサ。型注釈、正規化、独自バイナリ、Extension API を含みます。"
 icon: "bolt"
 ---
 
-FlashJson は JSON の上位互換テキスト（`.json`）と、そのまま機械が読めるバイナリ（`.jsonbin`）を扱うパーサです。Rust 実装が本体で、Python と JavaScript には JSON と `.jsonbin` の読み書きだけを持つ小さな実装があります。
+FlashJson は JSON の上位互換テキスト（`.json`）と、そのまま機械が読めるバイナリ（`.jsonbin`）を扱うパーサです。Rust 実装が本体で、Python と JavaScript には JSON と `.jsonbin` の読み書きだけを持つ実装があります。
+
+**Source Available.** ソースは読めますが、オープンソースではありません。公開されたまま使うことはできます。Core の改変と、改変版の再配布はできません。全文は `LICENSE` にあります。
 
 <Columns cols={2}>
-  <Card title="クイックスタート" icon="play" href="/quickstart">
-    5 分で最初の 1 行を動かします。
+  <Card title="構文" icon="code" href="/syntax">
+    通常の JSON に何が足せるのか。
   </Card>
-  <Card title="構文" icon="code" href="/syntax/overview">
-    通常の JSON に何が足せるのかをまとめています。
+  <Card title="バイナリ形式" icon="binary" href="/binary">
+    FJSN ヘッダ、JustPack、DS フレーム。
   </Card>
-  <Card title="バイナリ形式" icon="binary" href="/binary/jsonbin">
-    FJSN ヘッダと圧縮 ID の仕様です。
+  <Card title="API" icon="square-terminal" href="/api">
+    Rust、Python、JavaScript、その他。
   </Card>
-  <Card title="Extension API" icon="puzzle-piece" href="/extensions/overview">
-    パーサや型を追加するための口です。
+  <Card title="内部構成" icon="sitemap" href="/internals">
+    モジュール、圧縮、セキュリティ、テスト。
   </Card>
 </Columns>
 
@@ -42,6 +44,25 @@ FlashJson は JSON の上位互換テキスト（`.json`）と、そのまま機
 Python と JavaScript の実装は、FlashJson 独自の型注釈を評価しません。値としては読み飛ばし、JSON として取り出せます。
 </Note>
 
+## インストール
+
+```bash
+cargo add flashjson
+pip install flashjson
+npm install flashjson
+```
+
+拡張子は `.json` と `.jsonbin` だけです。`.flashjson` や `.json9` のような別名は扱いません。
+
+## 最初の 1 行
+
+```rust
+let doc = flashjson::from_str("{\"a\":1}")?;
+let text = flashjson::to_json(&doc)?;
+let bin = flashjson::to_jsonbin(&doc)?;
+let back = flashjson::parse_bytes(&bin, &flashjson::ParseOptions::default())?;
+```
+
 ## ライセンス
 
-[FlashJson License 1.0](/license) です。公開されたまま使えます。Core の改変と、改変版の再配布はできません。
+[FlashJson License 1.0](https://github.com/ifuto-people/flashjson/blob/main/LICENSE) — Source Available、オープンソースではありません。Copyright (c) 2026 ifuto-people

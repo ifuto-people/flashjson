@@ -1,0 +1,68 @@
+---
+title: "FlashJson"
+description: "Un analyseur pour JSON et .jsonbin, avec annotations de type, normalisation, un format binaire dédié et une Extension API."
+icon: "bolt"
+---
+
+FlashJson analyse du texte JSON compatible (`.json`) et un format binaire (`.jsonbin`) lisible directement par la machine. Le crate Rust est le cœur. Python et JavaScript fournissent des implémentations plus petites qui lisent et écrivent uniquement JSON et `.jsonbin`.
+
+**Source Available.** Le code se lit, mais ce n'est pas de l'open source. Vous pouvez l'utiliser tel que publié. Vous ne pouvez pas modifier le cœur ni redistribuer une copie modifiée. Le texte complet est dans `LICENSE`.
+
+<Columns cols={2}>
+  <Card title="Syntaxe" icon="code" href="/syntax">
+    Ce qui s'ajoute au JSON ordinaire.
+  </Card>
+  <Card title="Format binaire" icon="binary" href="/binary">
+    En-tête FJSN, JustPack, trames DS.
+  </Card>
+  <Card title="API" icon="square-terminal" href="/api">
+    Rust, Python, JavaScript et les autres.
+  </Card>
+  <Card title="Intérieur" icon="sitemap" href="/internals">
+    Modules, compression, sécurité, tests.
+  </Card>
+</Columns>
+
+## Ce qui change
+
+- Les nombres ne perdent pas leur précision. `9007199254740993` reste un entier.
+- Les valeurs peuvent porter des unités (`3000ms`, `16GiB`) et des annotations de type (`as int32`).
+- JSON Pointer (RFC 6901) et JCS (RFC 8785) sont pris en charge.
+- `.jsonbin` emballe les valeurs avec JustPack, puis compresse avec zstd, LZ4 ou deflate.
+- Les addons ajoutent analyseurs, formateurs, validateurs, requêtes, convertisseurs, sérialiseurs, optimiseurs, middlewares, types personnalisés et gestionnaires d'erreur.
+
+## Prise en charge
+
+| Langage | Texte | `.jsonbin` | Extension API |
+| --- | --- | --- | --- |
+| Rust | Complet | Complet | Oui |
+| Python | Oui | Oui | Non |
+| JavaScript | Oui | Oui | Non |
+| Go / C / C++ / C# / Java / PHP / Swift | Lecture | Lecture | Non |
+
+<Note>
+Les implémentations Python et JavaScript n'évaluent pas les annotations de type FlashJson. Elles les ignorent et renvoient la valeur en JSON.
+</Note>
+
+## Installation
+
+```bash
+cargo add flashjson
+pip install flashjson
+npm install flashjson
+```
+
+Seules deux extensions sont reconnues : `.json` et `.jsonbin`. Les noms comme `.flashjson` et `.json9` ne sont pas gérés.
+
+## Première ligne
+
+```rust
+let doc = flashjson::from_str("{\"a\":1}")?;
+let text = flashjson::to_json(&doc)?;
+let bin = flashjson::to_jsonbin(&doc)?;
+let back = flashjson::parse_bytes(&bin, &flashjson::ParseOptions::default())?;
+```
+
+## Licence
+
+[FlashJson License 1.0](https://github.com/ifuto-people/flashjson/blob/main/LICENSE) — Source Available, pas open source. Copyright (c) 2026 ifuto-people

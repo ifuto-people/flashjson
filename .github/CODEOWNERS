@@ -1,0 +1,6 @@
+# These files are core. Changes require the owner.
+/Cargo.toml @ifuto-people
+/src/ @ifuto-people
+/LICENSE @ifuto-people
+/README.md @ifuto-people
+/docs/docs.json @ifuto-people

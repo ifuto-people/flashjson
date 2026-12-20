@@ -87,6 +87,14 @@ pub fn ds_decode(bytes: &[u8]) -> Result<(u16, Vec<u8>), Error> {
     Ok((frame.seq, frame.payload))
 }
 
+pub fn ds_crc16(data: &[u8]) -> u16 {
+    ds::crc16(data)
+}
+
+pub fn ds_crc32c(data: &[u8]) -> u32 {
+    ds::crc32c(data)
+}
+
 pub fn parse_file(path: impl AsRef<Path>) -> Result<Document, Error> {
     let path = path.as_ref();
     let bytes = std::fs::read(path).map_err(|e| Error::bare(ErrorKind::Io, e.to_string()))?;

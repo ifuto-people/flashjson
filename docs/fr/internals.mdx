@@ -1,0 +1,139 @@
+---
+title: "Intérieur"
+description: "Modules, nombres, compression, normalisation, sécurité et tests."
+icon: "sitemap"
+---
+
+## Modules
+
+| Module | Rôle |
+| --- | --- |
+| `lex` | Tokeniseur : chaînes étiquetées, nombres, unités, mots-clés |
+| `parse` | Analyseur : directives, annotations de type, ancres, patches, générateurs |
+| `ast` | `Node`, `NodeKind`, expressions de type, configuration, modificateurs |
+| `check` | Vérification des types : profils, plages, contraintes, types inconnus |
+| `ser` | Sortie : JSON et FlashJson, masquage |
+| `norm` | Normalisation : arrondi, Unicode, politique d'échappement |
+| `num` | `BigInt` à précision arbitraire et `Decimal` décimal |
+| `text` | Contrôles des types chaîne |
+| `data` | Devises et unités connues |
+| `ptr` | JSON Pointer (RFC 6901) |
+| `jcs` | JSON Canonicalization Scheme (RFC 8785) |
+| `jsonbin` | En-tête `.jsonbin` et choix de compression |
+| `justpack` | Encodage et décodage JustPack |
+| `compress` | zstd, LZ4, deflate |
+| `ds` | Trames DS, CRC, Reed-Solomon |
+| `bin` | `Document`, `Runtime`, représentation `@binparse` |
+| `hash` | SHA-256 |
+| `rng` | ChaCha20 et aléa du système |
+| `re` | Moteur regex pour les types `match` et les étiquettes `re` |
+| `gens` | Générateurs |
+| `ext` | Extension API |
+| `error` | Erreurs et avertissements |
+
+## Flux
+
+```text
+texte
+  ↓ ext::rewrite_src        (middleware)
+  ↓ ext::try_parse          (analyseurs des addons)
+  ↓ lex → parse             (jetons → syntaxe)
+  ↓ check                   (vérification des types)
+  ↓ ext::after_parse        (optimiseurs → validateurs)
+Document
+```
+
+La sortie va dans l'autre sens : `ser` construit une chaîne, puis `ext::rewrite_out` la traverse. Un formateur enregistré remplace la sortie par défaut pour son nom.
+
+Les dépendances vont dans un seul sens. `ast` et `error` sont utilisés partout et n'utilisent rien. `ext` ne voit que `ast`, `error` et `parse`. `parse` appelle `ext`, mais `ext` n'entre jamais dans l'intérieur de `parse`. C'est cette direction qui fait de l'Extension API une frontière.
+
+## Nombres
+
+Les entiers sont des `BigInt`, les décimaux des `Decimal`. `as_f64()` ne renvoie `Some` que si la valeur est exactement représentable, donc la conversion avec perte n'arrive jamais implicitement.
+
+```rust
+let n = flashjson::from_str("9007199254740993")?;
+assert_eq!(n.to_value().as_int_string().as_deref(), Some("9007199254740993"));
+assert!(n.to_value().as_f64().is_none());
+```
+
+Les valeurs ne deviennent des doubles que lors de l'écriture en `.jsonbin`, d'une conversion explicite ou d'une normalisation JCS.
+
+## Compression
+
+Les trois codecs sont implémentés sans crate externe. `@compress.auto` essaie LZ4, deflate, puis zstd, et garde le plus court. LZ4 gagne souvent sur les petites entrées, zstd sur les grandes.
+
+- **zstd** : magie `0x28B5 0x2AFD`, blocs raw, 128 Kio par bloc, sans dictionnaire.
+- **LZ4** : jeton de 4 octets et offset de 2 octets au format block.
+- **deflate** : RFC 1951 raw deflate. Lit Huffman fixe et dynamique ; écrit en fixe.
+
+## Normalisation
+
+RFC 8785 ne s'applique qu'avec `@profile.sec` et `@canonical.jcs` ensemble.
+
+1. Trier les clés par unités de code UTF-16.
+2. Aucun espace.
+3. Nombres exactement comme `Number#toString` d'ECMAScript.
+4. N'échapper que le nécessaire.
+
+Les vecteurs de test de l'annexe B sont vérifiés par `canonical_jcs_numbers` dans `tests/spec.rs`.
+
+## `@binparse`
+
+Abaisse le document en représentation binaire (bande, blob, index) pour accélérer les recherches par pointeur.
+
+```rust
+let doc = flashjson::parse("@binparse\n{\"a\":1}")?;
+assert!(doc.is_binary());
+let stats = doc.binary_stats().unwrap();
+```
+
+Seuls les documents avec `@binparse`, sans `@import` et sans générateur entrent dans le cache. Les générateurs changent à chaque exécution, ils sont donc exclus.
+
+## Sécurité
+
+`@profile.sec` ferme les trous classiques quand le JSON vient de l'extérieur.
+
+| Menace | Mitigation | Directive |
+| --- | --- | --- |
+| Pollution de prototype | Refuse `__proto__` et similaires | `@ban_proto_keys.true` |
+| Trojan Source | Refuse les contrôles bidirectionnels | `@ban_bidi_controls.true` |
+| Confusion de clés | Refuse les clés différant par la casse | `@key_case.insensitive_deny` |
+| Fuite de secrets | Masque en sortie | `@redact_secrets` |
+| Dérive de signature | Normalise selon RFC 8785 | `@canonical.jcs` |
+| Épuisement de ressources | Plafonds de profondeur et de longueur | `@max_depth` et autres |
+
+Ce n'est pas de la cryptographie. `secret`, `encrypted` et `signed` décrivent le traitement d'une valeur ; ils ne chiffrent ni ne vérifient rien.
+
+`@allow_env` et `@import` sont dangereux avec une entrée non fiable. Les deux sont désactivés par défaut. Ne les activez pas sur une entrée que vous n'avez pas produite.
+
+## Tests
+
+| Fichier | Couverture |
+| --- | --- |
+| `tests/spec.rs` | Spécification complète : types, directives, normalisation, limites |
+| `tests/flashjson.rs` | Unités, étiquettes, ancres, patches, `.jsonbin` |
+| `tests/gen.rs` | Générateurs, aléa, cache de `@binparse` |
+| `tests/cross.rs` | Génération des fichiers golden |
+| `tests/soak.rs` | Aller-retour sur du JSON généré |
+| `tests/ext.rs` | Extension API |
+
+```bash
+cargo test
+cargo test --test cross
+python libs/python/test_flashjson.py
+node libs/javascript/test.js
+go test ./libs/go
+```
+
+Quand vous ajoutez un type ou une directive, écrivez son profil dans `classify`, son évaluation dans `apply_name`, et un cas qui passe et un qui échoue dans `tests/spec.rs`.
+
+## Éditeur
+
+Une extension VS Code vit dans `editors/vscode/`. Elle colore `.json`, signale les erreurs d'analyse, formate et décode `.jsonbin`.
+
+```bash
+code --install-extension editors/vscode/flashjson-1.0.1.vsix
+```
+
+L'extension embarque la build JavaScript pour fonctionner hors du dépôt. Elle ne vérifie pas les annotations de type, car la build JavaScript ne les évalue pas. Elle n'est pas sur le Marketplace ; seul le VSIX est distribué.

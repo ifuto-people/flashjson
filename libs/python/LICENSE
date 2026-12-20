@@ -1,26 +1,61 @@
-FlashJson License 1.0
+FlashJson License 1.0 (Source Available)
 
 Copyright (c) 2026 ifuto-people
 
+このソフトウェアは Source Available です。ソースコードは読めますが、
+オープンソースではありません。OSI 承認ライセンスではありません。
+
 日本語
-FlashJson はそのまま使うことができます。商用利用も構いません。
-ソースや配布物を改変すること、改変したものを再配布することはできません。
-改変していないコピーを、このライセンスと著作権表示を付けたまま共有することはできます。
-名前は FlashJson のままにしてください。保証はありません。
+
+1. できること
+   - FlashJson をそのまま使うこと。商用製品への組み込みも含みます。
+   - ソースコードを読むこと。学習、評価、監査、脆弱性の調査のため。
+   - 未改変のコピーを、このライセンスと著作権表示を付けて共有すること。
+   - 公開されている Extension API を使ってアドオンを書くこと。
+
+2. できないこと
+   - コアのソースコードや配布物を改変すること。
+   - 改変したもの、フォーク、派生物を配布すること。
+   - 改変したものを FlashJson と名乗ること。
+   - ライセンス表示や著作権表示を削除・変更すること。
+
+3. アドオン
+   アドオンはこのライセンスの対象外です。アドオンの著作権は書いた人にあり、
+   その人が任意のライセンスを選べます。
+
+4. 保証
+   無保証です。明示・黙示を問わず、いかなる保証も与えません。
+   利用によって生じた損害について、著作権者は責任を負いません。
+
+5. 終了
+   この条件に従わない場合、FlashJson を使う許可は終了します。
 
 English
-You may use FlashJson as published, including in commercial products.
 
-You may not modify the FlashJson source or distributed files, other than
-through the public Extension API without changing Core.
+This software is Source Available. The source code can be read, but this is
+not an open source license and it is not approved by the OSI.
 
-You may not distribute modified versions, forks, or derivatives presented
-as FlashJson.
+1. You may
+   - Use FlashJson as published, including inside commercial products.
+   - Read the source code for study, evaluation, audit, or security review.
+   - Share unmodified copies if you keep this license, the copyright notice,
+     and the name FlashJson.
+   - Write addons against the public Extension API.
 
-You may share unmodified copies if you keep this license, the copyright
-notice, and the name FlashJson.
+2. You may not
+   - Modify the Core source code or the distributed files.
+   - Distribute modified versions, forks, or derivatives.
+   - Present a modified version as FlashJson.
+   - Remove or alter the license or copyright notices.
 
-This license does not grant trademark rights beyond calling the software
-FlashJson. The software is provided "as is", without warranty.
+3. Addons
+   Addons are not covered by this license. Their authors own them and may
+   license them however they choose.
 
-If you do not follow these terms, the permission to use FlashJson ends.
+4. Warranty
+   The software is provided "as is", without warranty of any kind, express
+   or implied. The copyright holder is not liable for any damages arising
+   from its use.
+
+5. Termination
+   If you do not follow these terms, your permission to use FlashJson ends.

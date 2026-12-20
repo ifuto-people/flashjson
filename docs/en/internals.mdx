@@ -1,0 +1,139 @@
+---
+title: "Internals"
+description: "Modules, numbers, compression, canonicalization, security, and tests."
+icon: "sitemap"
+---
+
+## Modules
+
+| Module | Role |
+| --- | --- |
+| `lex` | Tokenizer: tagged strings, numbers, units, directive keywords |
+| `parse` | Parser: directives, type annotations, anchors, patches, generators |
+| `ast` | `Node`, `NodeKind`, type expressions, config, modifiers |
+| `check` | Type checking: profiles, ranges, constraints, unknown types |
+| `ser` | Output: JSON and FlashJson, masking |
+| `norm` | Normalization: rounding, Unicode, escape policy |
+| `num` | Arbitrary precision `BigInt` and decimal `Decimal` |
+| `text` | String type checks |
+| `data` | Known currencies and units |
+| `ptr` | JSON Pointer (RFC 6901) |
+| `jcs` | JSON Canonicalization Scheme (RFC 8785) |
+| `jsonbin` | `.jsonbin` header and compression choice |
+| `justpack` | JustPack encode and decode |
+| `compress` | zstd, LZ4, deflate |
+| `ds` | DS frames, CRCs, Reed-Solomon |
+| `bin` | `Document`, `Runtime`, the `@binparse` representation |
+| `hash` | SHA-256 |
+| `rng` | ChaCha20 and OS randomness |
+| `re` | Regex engine for `match` types and `re` tags |
+| `gens` | Generators |
+| `ext` | Extension API |
+| `error` | Errors and warnings |
+
+## Flow
+
+```text
+text
+  ↓ ext::rewrite_src        (middleware)
+  ↓ ext::try_parse          (addon parsers)
+  ↓ lex → parse             (tokens → syntax)
+  ↓ check                   (type checks)
+  ↓ ext::after_parse        (optimizers → validators)
+Document
+```
+
+Output runs the other way: `ser` builds a string, then `ext::rewrite_out` passes it through middleware. A registered formatter replaces the built-in output for its name.
+
+Dependencies point one way. `ast` and `error` are used everywhere and use nothing. `ext` sees only `ast`, `error`, and `parse`. `parse` calls `ext`, but `ext` never reaches into `parse` internals. That direction is what makes the Extension API a boundary.
+
+## Numbers
+
+Integers are `BigInt`; decimals are `Decimal`. `as_f64()` returns `Some` only when the value is exactly representable, so lossy conversion never happens implicitly.
+
+```rust
+let n = flashjson::from_str("9007199254740993")?;
+assert_eq!(n.to_value().as_int_string().as_deref(), Some("9007199254740993"));
+assert!(n.to_value().as_f64().is_none());
+```
+
+Values become doubles only when written to `.jsonbin`, when converted explicitly, or when canonicalizing with JCS.
+
+## Compression
+
+All three codecs are implemented without external crates. `@compress.auto` tries LZ4, deflate, then zstd, and keeps the shortest. LZ4 tends to win on small inputs, zstd on large ones.
+
+- **zstd**: `0x28B5 0x2AFD` magic, raw blocks, 128KiB per block, no dictionaries.
+- **LZ4**: 4-byte token and 2-byte offset block format.
+- **deflate**: RFC 1951 raw deflate. Reads fixed and dynamic Huffman; writes fixed.
+
+## Canonicalization
+
+RFC 8785 applies only with `@profile.sec` and `@canonical.jcs` together.
+
+1. Sort object keys by UTF-16 code units.
+2. Emit no whitespace.
+3. Format numbers exactly as ECMAScript `Number#toString`.
+4. Escape only what must be escaped.
+
+The appendix B test vectors are checked by `canonical_jcs_numbers` in `tests/spec.rs`.
+
+## `@binparse`
+
+Lowers the document to a binary representation (tape, blob, and index) so pointer lookups are fast.
+
+```rust
+let doc = flashjson::parse("@binparse\n{\"a\":1}")?;
+assert!(doc.is_binary());
+let stats = doc.binary_stats().unwrap();
+```
+
+Only documents with `@binparse`, without `@import`, and without generators enter the cache. Generators change on every run, so they are excluded.
+
+## Security
+
+`@profile.sec` closes the holes that show up when JSON arrives from outside.
+
+| Threat | Mitigation | Directive |
+| --- | --- | --- |
+| Prototype pollution | Reject `__proto__` and similar keys | `@ban_proto_keys.true` |
+| Trojan Source | Reject bidirectional controls | `@ban_bidi_controls.true` |
+| Key confusion | Reject keys differing only by case | `@key_case.insensitive_deny` |
+| Secret leakage | Mask on output | `@redact_secrets` |
+| Signature drift | Canonicalize with RFC 8785 | `@canonical.jcs` |
+| Resource exhaustion | Depth, length, and expansion caps | `@max_depth` and friends |
+
+This is not cryptography. `secret`, `encrypted`, and `signed` describe how a value is handled; they do not perform encryption or verification.
+
+`@allow_env` and `@import` are dangerous with untrusted input. Both are off by default. Do not enable them for input you did not produce.
+
+## Tests
+
+| File | Coverage |
+| --- | --- |
+| `tests/spec.rs` | Spec sweep: types, directives, canonicalization, limits |
+| `tests/flashjson.rs` | Units, tags, anchors, patches, `.jsonbin` |
+| `tests/gen.rs` | Generators, randomness, `@binparse` caching |
+| `tests/cross.rs` | Golden file generation |
+| `tests/soak.rs` | Round trips over generated JSON |
+| `tests/ext.rs` | Extension API |
+
+```bash
+cargo test
+cargo test --test cross
+python libs/python/test_flashjson.py
+node libs/javascript/test.js
+go test ./libs/go
+```
+
+When adding a type or directive, write its profile in `classify`, its evaluation in `apply_name`, and one passing and one failing case in `tests/spec.rs`.
+
+## Editor
+
+A VS Code extension lives in `editors/vscode/`. It highlights `.json`, reports parse errors, formats, and decodes `.jsonbin`.
+
+```bash
+code --install-extension editors/vscode/flashjson-1.0.1.vsix
+```
+
+The extension vendors the JavaScript build so it works outside the repository. It does not check type annotations, because the JavaScript build does not evaluate them. It is not on the Marketplace; only the VSIX is distributed.

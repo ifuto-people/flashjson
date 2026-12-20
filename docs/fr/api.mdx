@@ -1,0 +1,123 @@
+---
+title: "API"
+description: "Fonctions publiques pour Rust, Python, JavaScript et les autres langages."
+icon: "square-terminal"
+---
+
+## Rust
+
+| Fonction | Rôle |
+| --- | --- |
+| `from_str(&str)` | Analyse une chaîne |
+| `parse(&str)` | Alias de `from_str` |
+| `parse_with(&str, &ParseOptions)` | Passe un nom de fichier ou un répertoire de base |
+| `parse_bytes(&[u8], &ParseOptions)` | Distingue `.jsonbin` du texte |
+| `parse_file(path)` | Lit un fichier |
+| `to_json(&Document)` | JSON ordinaire |
+| `to_flashjson(&Document)` | Forme FlashJson |
+| `to_jsonbin(&Document)` | `.jsonbin` avec compression automatique |
+| `to_jsonbin_with(&Document, u8)` | Fixe l'ID de compression |
+| `ds_encode(seq, payload, with_rs)` | Construit une trame DS |
+| `ds_decode(bytes)` | Lit une trame DS |
+| `ds_crc16(data)` / `ds_crc32c(data)` | CRC de trame |
+| `sha256(bytes)` / `hex32(&h)` | Hachage |
+
+```rust
+let doc = flashjson::from_str("{\"a\":1}")?;
+assert_eq!(doc.pointer("/a").unwrap().as_i64(), Some(1));
+let text = doc.to_json()?;
+let bin = flashjson::to_jsonbin(&doc)?;
+```
+
+`Document` expose `pointer`, `try_set_pointer`, `warnings`, `is_binary`, `binary_stats`, `compress` et `to_value`. `Node` expose `as_i64`, `as_u64`, `as_f64`, `as_int_string`, `as_str`, `is_null`, `get_index` et `pointer`.
+
+`Error` porte `kind`, `message`, `line`, `column` et `offset`. `ErrorKind` a dix variantes : `Lex`, `Parse`, `Type`, `Directive`, `Security`, `Limit`, `Assert`, `Io`, `Binary`, `Ext`.
+
+`Runtime` met les résultats en cache. `from_str` et ses variantes utilisent un runtime partagé par le processus, donc une deuxième lecture de la même entrée touche le cache. Les documents avec générateurs ou `@import` ne sont pas mis en cache.
+
+## Python
+
+```python
+import flashjson
+
+value = flashjson.parse('{"a": 1}')
+text = flashjson.to_json(value)
+blob = flashjson.encode_jsonbin(value, 0)
+value = flashjson.decode_jsonbin(blob)
+```
+
+| Fonction | Rôle |
+| --- | --- |
+| `parse(text)` | Analyse le texte |
+| `to_json(value)` | Émet une chaîne JSON |
+| `encode_jsonbin(value, compression=0)` | Construit `.jsonbin` |
+| `decode_jsonbin(buf)` | Lit `.jsonbin` |
+| `encode_justpack(value)` | Écrit uniquement JustPack |
+| `decode_justpack(buf)` | Lit JustPack |
+
+Les annotations de type et les unités ne sont pas évaluées. Nécessite Python 3.10 ou plus récent.
+
+## JavaScript
+
+```js
+const fj = require("flashjson");
+
+const value = fj.parse('{"a":1}');
+const text = fj.toJson(value);
+const blob = fj.encodeJsonbin(value, 0);
+const again = fj.decodeJsonbin(blob);
+```
+
+| Fonction | Rôle |
+| --- | --- |
+| `parse(text)` | Analyse le texte |
+| `toJson(value)` | Émet une chaîne JSON |
+| `encodeJsonbin(value, compression = 0)` | Construit `.jsonbin` |
+| `decodeJsonbin(buf)` | Lit `.jsonbin` |
+| `encodeJustpack(value)` | Écrit uniquement JustPack |
+| `decodeJustpack(buf)` | Lit JustPack |
+
+Les entiers sont traités dans la plage de `Number`. Au-delà, il faut les lire comme des chaînes. Node.js uniquement ; pas de build navigateur.
+
+## Autres langages
+
+`libs/` contient des implémentations en lecture seule pour Go, C, C++, C#, Java, PHP et Swift. Toutes lisent JSON et `.jsonbin` ; aucune n'évalue les annotations de type.
+
+Les fichiers golden dans `target/` (`golden.jsonbin`, `golden.zstd.jsonbin`, `golden.lz4.jsonbin`, `golden.deflate.jsonbin`) sont lus par les tests de chaque langage pour confirmer qu'ils correspondent à la sortie Rust. `cargo test --test cross` les écrit.
+
+L'écriture de `.jsonbin` n'est prise en charge qu'en Rust, Python et JavaScript. L'Extension API est réservée à Rust.
+
+## Extension API
+
+Les addons s'enregistrent avec `flashjson::ext::install`. Les dix slots sont Parser, Formatter, Validator, Query, Converter, Serializer, Optimizer, Middleware, Custom Type et Error Handler.
+
+```rust
+use flashjson::ext::{install, Addon, Manifest, Registrar};
+
+struct MyAddon;
+
+impl Addon for MyAddon {
+    fn manifest(&self) -> Manifest {
+        Manifest { id: "acme.json".into(), version: "1.0.0".into(), depends: vec![] }
+    }
+    fn register(&self, api: &mut Registrar) {
+        api.serializer("blob", MyBlob);
+    }
+}
+
+install(MyAddon)?;
+```
+
+Les éléments enregistrés sont atteints via `ext::query`, `ext::convert`, `ext::serialize` et `ext::deserialize`. Les noms sont préfixés par l'ID de l'addon, par exemple `acme.json.blob`.
+
+Les types personnalisés enregistrés avec `custom_type` deviennent utilisables comme `as nom`. `ext::custom` enveloppe une valeur en `{"$fj.type": ..., "$fj.data": ...}`.
+
+Les addons dialoguent sur un bus avec `emit` et `subscribe`. Cinq choses sont refusées :
+
+- réécrire l'intérieur du cœur
+- toucher la mémoire interne
+- atteindre des fonctions privées
+- changer la mention de licence
+- remplacer l'Extension API elle-même
+
+Les ID réservés sont `flashjson`, `core`, `ext` et tout ID commençant par ceux-ci.

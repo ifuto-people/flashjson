@@ -1,0 +1,123 @@
+---
+title: "API"
+description: "Rust, Python, JavaScript 및 기타 언어의 공개 함수."
+icon: "square-terminal"
+---
+
+## Rust
+
+| 함수 | 내용 |
+| --- | --- |
+| `from_str(&str)` | 문자열 읽기 |
+| `parse(&str)` | `from_str`의 별칭 |
+| `parse_with(&str, &ParseOptions)` | 파일명 등 전달 |
+| `parse_bytes(&[u8], &ParseOptions)` | `.jsonbin`인지 텍스트인지 자동 판별 |
+| `parse_file(path)` | 파일 읽기 |
+| `to_json(&Document)` | 일반 JSON |
+| `to_flashjson(&Document)` | FlashJson 표현 |
+| `to_jsonbin(&Document)` | `.jsonbin`(자동 압축) |
+| `to_jsonbin_with(&Document, u8)` | 압축 ID 지정 |
+| `ds_encode(seq, payload, with_rs)` | DS 프레임 생성 |
+| `ds_decode(bytes)` | DS 프레임 읽기 |
+| `ds_crc16(data)` / `ds_crc32c(data)` | 프레임 CRC |
+| `sha256(bytes)` / `hex32(&h)` | 해시 |
+
+```rust
+let doc = flashjson::from_str("{\"a\":1}")?;
+assert_eq!(doc.pointer("/a").unwrap().as_i64(), Some(1));
+let text = doc.to_json()?;
+let bin = flashjson::to_jsonbin(&doc)?;
+```
+
+`Document`는 `pointer`, `try_set_pointer`, `warnings`, `is_binary`, `binary_stats`, `compress`, `to_value`를 가집니다. `Node`는 `as_i64`, `as_u64`, `as_f64`, `as_int_string`, `as_str`, `is_null`, `get_index`, `pointer`를 가집니다.
+
+`Error`는 `kind`, `message`, `line`, `column`, `offset`을 가집니다. `ErrorKind`는 `Lex`, `Parse`, `Type`, `Directive`, `Security`, `Limit`, `Assert`, `Io`, `Binary`, `Ext`의 10종입니다.
+
+`Runtime`은 파싱 결과를 캐시합니다. `from_str` 등은 프로세스 공통 런타임을 쓰므로 같은 입력의 두 번째 호출은 캐시에 맞습니다. 제너레이터나 `@import`가 있는 문서는 캐시되지 않습니다.
+
+## Python
+
+```python
+import flashjson
+
+value = flashjson.parse('{"a": 1}')
+text = flashjson.to_json(value)
+blob = flashjson.encode_jsonbin(value, 0)
+value = flashjson.decode_jsonbin(blob)
+```
+
+| 함수 | 내용 |
+| --- | --- |
+| `parse(text)` | 텍스트 읽기 |
+| `to_json(value)` | JSON 문자열로 |
+| `encode_jsonbin(value, compression=0)` | `.jsonbin` 생성 |
+| `decode_jsonbin(buf)` | `.jsonbin` 읽기 |
+| `encode_justpack(value)` | JustPack만 기록 |
+| `decode_justpack(buf)` | JustPack 읽기 |
+
+타입 주석과 단위는 평가하지 않습니다. Python 3.10 이상입니다.
+
+## JavaScript
+
+```js
+const fj = require("flashjson");
+
+const value = fj.parse('{"a":1}');
+const text = fj.toJson(value);
+const blob = fj.encodeJsonbin(value, 0);
+const again = fj.decodeJsonbin(blob);
+```
+
+| 함수 | 내용 |
+| --- | --- |
+| `parse(text)` | 텍스트 읽기 |
+| `toJson(value)` | JSON 문자열로 |
+| `encodeJsonbin(value, compression = 0)` | `.jsonbin` 생성 |
+| `decodeJsonbin(buf)` | `.jsonbin` 읽기 |
+| `encodeJustpack(value)` | JustPack만 기록 |
+| `decodeJustpack(buf)` | JustPack 읽기 |
+
+정수는 `Number` 범위에서 다룹니다. 그보다 큰 정수는 문자열로 읽어야 합니다. Node.js 전용이며 브라우저 빌드는 없습니다.
+
+## 기타 언어
+
+`libs/`에 Go, C, C++, C#, Java, PHP, Swift 읽기 구현이 있습니다. 모두 JSON과 `.jsonbin`을 읽지만 타입 주석은 평가하지 않습니다.
+
+`target/`의 golden 파일(`golden.jsonbin`, `golden.zstd.jsonbin`, `golden.lz4.jsonbin`, `golden.deflate.jsonbin`)을 각 언어 테스트가 읽어 Rust 구현과 같은 값인지 확인합니다. `cargo test --test cross`가 golden을 기록합니다.
+
+쓰기(`.jsonbin` 생성)는 Rust, Python, JavaScript만 지원합니다. Extension API는 Rust 전용입니다.
+
+## Extension API
+
+애드온은 `flashjson::ext::install`로 등록합니다. 슬롯은 Parser, Formatter, Validator, Query, Converter, Serializer, Optimizer, Middleware, Custom Type, Error Handler의 10종입니다.
+
+```rust
+use flashjson::ext::{install, Addon, Manifest, Registrar};
+
+struct MyAddon;
+
+impl Addon for MyAddon {
+    fn manifest(&self) -> Manifest {
+        Manifest { id: "acme.json".into(), version: "1.0.0".into(), depends: vec![] }
+    }
+    fn register(&self, api: &mut Registrar) {
+        api.serializer("blob", MyBlob);
+    }
+}
+
+install(MyAddon)?;
+```
+
+등록한 것은 `ext::query`, `ext::convert`, `ext::serialize`, `ext::deserialize`로 호출합니다. 이름에는 애드온 ID가 자동으로 앞에 붙습니다(예: `acme.json.blob`).
+
+독자 타입은 `custom_type`으로 등록하면 `as 이름`으로 쓸 수 있습니다. `ext::custom`은 `{"$fj.type": ..., "$fj.data": ...}` 형태의 값을 만듭니다.
+
+애드온끼리는 `emit` / `subscribe` 버스로 대화합니다. 금지 사항은 다섯 가지입니다.
+
+- Core 내부 개변
+- 내부 메모리 직접 조작
+- 비공개 함수 접근
+- 라이선스 표시 변경
+- Extension API 자체 교체
+
+예약 ID는 `flashjson`, `core`, `ext` 및 그 접두사입니다.

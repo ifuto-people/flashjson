@@ -1,0 +1,22 @@
+---
+name: Bug report
+about: Something parses or decodes incorrectly
+labels: bug
+---
+
+## Version
+
+## Input
+
+```json
+```
+
+## Expected
+
+## Actual
+
+## Environment
+
+- OS:
+- Rust:
+- Language binding, if any:

@@ -1,0 +1,150 @@
+---
+title: "Syntaxe"
+description: "Directives, littéraux, unités, types, ancres et générateurs."
+icon: "code"
+---
+
+Un document FlashJson commence par des directives (`@...`), suivies d'une valeur. Sans directive, il est lu comme du JSON ordinaire.
+
+```text
+@strict
+@profile.core
+{"a": 1 as int32}
+```
+
+## Différences avec le JSON ordinaire
+
+| Élément | Par défaut | Directive |
+| --- | --- | --- |
+| Commentaires | Refusés | `@allow_comments` |
+| Virgule finale | Refusée | `@trailing_comma.true` |
+| Séparateur `1_000` | Accepté | `@compat.json` le refuse |
+| Hexadécimal, binaire, octal | Acceptés | `@compat.json` les refuse |
+| Guillemets simples | Refusés | `@allow_single_quotes` |
+| Chaînes brutes `r"..."` | Acceptées | `@compat.json` les refuse |
+| Chaînes multilignes | Acceptées | `@compat.json` les refuse |
+| Clés dupliquées | Erreur | `@duplicate_keys.overwrite` |
+
+## Directives courantes
+
+| Directive | Effet |
+| --- | --- |
+| `@strict` | Chaque valeur exige une annotation de type |
+| `@no-as-any` | Interdit `as any` |
+| `@warn_only` | Transforme les erreurs en avertissements |
+| `@compat.json` / `@compat.json5` | Fixe la surface d'entrée acceptée |
+| `@profile.core` / `.full` / `.sec` / `.ml` | Niveau de types disponible |
+| `@allow_env` | Autorise `$env("NAME")` |
+| `@binparse` | Abaisse le document en forme binaire au chargement |
+| `@compress.zstd` | Fixe la compression de `.jsonbin` |
+| `@max_depth.64` | Limite de profondeur |
+| `@max_size.10MiB` | Limite de taille |
+| `@type.NAME = type` | Alias de type |
+| `@import "file.json"` | Inclut un autre fichier |
+| `@diff` + `patch` | Applique un patch |
+
+Directives de sécurité (nécessitent `@profile.sec`) :
+
+| Directive | Effet |
+| --- | --- |
+| `@ban_proto_keys.true` | Refuse les clés comme `__proto__` |
+| `@ban_bidi_controls.true` | Refuse les caractères de contrôle bidirectionnels |
+| `@bidi_policy.reject_all` | Les refuse aussi dans les valeurs |
+| `@key_case.insensitive_deny` | Refuse les clés différant seulement par la casse |
+| `@redact_secrets` | Masque les secrets dans les logs |
+| `@canonical.jcs` | Normalise selon RFC 8785 |
+| `@unpaired_surrogate.reject` | Refuse les substituts isolés |
+
+## Nombres
+
+Les entiers ont une précision arbitraire, donc `9007199254740993` reste intact. Les décimaux restent décimaux ; l'arrondi dépend de `@rounding` (par défaut `reject`). Le traitement hors plage dépend de `@overflow` (`reject`, `clamp`, `promote`, `wrap`).
+
+L'unité suit le nombre sans espace.
+
+```text
+3000ms
+16GiB
+36.5C
+```
+
+`12foo` et `12as` sont des erreurs : le mot final n'est pas une unité.
+
+## Étiquettes de chaîne
+
+```text
+u"550e8400-e29b-41d4-a716-446655440000"
+ipv4"127.0.0.1"
+color"#AbC"
+```
+
+Étiquettes disponibles : `sha256`, `semver`, `email`, `ipv4`, `ipv6`, `color`, `ulid`, `dur`, `hex`, `b64`, `re`, `d`, `t`, `u`.
+
+## null
+
+Pour donner un type à null, on écrit `null.int32`. `null as int32` est une erreur, car null ne peut pas habiter `int32`. Pour ajouter une raison, on écrit `null.str(redacted)`.
+
+## Types
+
+Les types s'écrivent `valeur as type`. Avec `@strict`, chaque valeur en exige un.
+
+```text
+@strict
+{"id": 1 as int32, "name": "x" as str}
+```
+
+Les profils ont quatre niveaux : `core` (types de base), `full` (devise, géographie, temps, couleur, identifiants), `sec` (`secret`, `tainted`, `encrypted`, `signed`) et `ml` (`matrix`, `tensor`, `bf16`, `complex`, `quaternion`, `dual`).
+
+Les contraintes s'enchaînent avec `and`.
+
+```text
+@strict
+25 as int32 and range<0, 120>
+```
+
+Contraintes courantes : `range<lo, hi>`, `len<n>`, `enum<A, B>`, `const<valeur>`, `match<regex>`, `starts_with`, `ends_with`, `contains`, `multiple_of<n>`, `positive`, `negative`, `finite`, `even`, `odd`, `unique`, `sorted`.
+
+Les types de domaine incluent `port`, `timestamp_s`, `geopoint`, `color_rgb`, `currency`, `money`, `isin`, `lei`, `bic_swift`, `snowflake_id`, `lat`, `lon`, `probability`, `embedding<N>`, `ed25519_pubkey`, `trace_id`.
+
+## Ancres
+
+```text
+@no-as-any
+{
+  "base": &cpu { "mem": 16 },
+  "gpu": { ...*cpu, "gpus": 4 }
+}
+```
+
+`&nom` définit, `*nom` référence. `...*nom` étale un objet. Les cycles sont des erreurs ; la profondeur et le nombre d'expansions sont limités.
+
+## Générateurs
+
+`;nom(...)` génère une valeur.
+
+```text
+{"id": ;uuid(), "at": ;now(), "n": ;random(seed=42, 1..=100)}
+```
+
+Disponibles : `;random`, `;pick`, `;uuid`, `;ulid`, `;nanoid`, `;hex`, `;base64`, `;bytes`, `;bool`, `;roll`, `;now`, `;upper`, `;lower`, `;trim`, `;len`, `;concat`, `;repeat`, `;join`, `;substr`, `;replace`, `;clamp`, `;abs`, `;min`, `;max`, `;sum`, `;floor`, `;ceil`, `;pow`, `;sha256`, `;env`.
+
+Un document contenant un générateur est volatil et exclu du cache de `@binparse`.
+
+## Patch
+
+```text
+@diff
+@no-as-any
+{"timeout": 1, "tags": ["a"]}
+patch {
+  set "timeout" = 5;
+  del "old";
+  append "tags" = "prod";
+}
+```
+
+Les pointeurs sont du JSON Pointer. `move`, `copy` et `test` ne sont pas implémentés.
+
+## Sortie
+
+- `to_json` renvoie du JSON ordinaire. Unités et modificateurs sont perdus.
+- `to_flashjson` conserve la représentation FlashJson.

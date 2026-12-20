@@ -1,0 +1,68 @@
+---
+title: "FlashJson"
+description: "JSON 및 .jsonbin을 다루는 파서. 타입 주석, 정규화, 전용 바이너리, Extension API를 포함합니다."
+icon: "bolt"
+---
+
+FlashJson은 JSON 상위 호환 텍스트(`.json`)와 기계가 바로 읽을 수 있는 바이너리(`.jsonbin`)를 다루는 파서입니다. Rust 구현이 본체이며, Python과 JavaScript에는 JSON과 `.jsonbin`의 읽기/쓰기만 담당하는 구현이 있습니다.
+
+**Source Available.** 소스는 읽을 수 있지만 오픈 소스는 아닙니다. 공개된 그대로 사용할 수 있습니다. Core의 개변과 개변판의 재배포는 할 수 없습니다. 전문은 `LICENSE`에 있습니다.
+
+<Columns cols={2}>
+  <Card title="구문" icon="code" href="/syntax">
+    일반 JSON에 무엇을 더할 수 있는지.
+  </Card>
+  <Card title="바이너리 형식" icon="binary" href="/binary">
+    FJSN 헤더, JustPack, DS 프레임.
+  </Card>
+  <Card title="API" icon="square-terminal" href="/api">
+    Rust, Python, JavaScript, 그 외.
+  </Card>
+  <Card title="내부 구조" icon="sitemap" href="/internals">
+    모듈, 압축, 보안, 테스트.
+  </Card>
+</Columns>
+
+## 무엇이 다른가
+
+- 수치 정밀도를 잃지 않습니다. `9007199254740993`은 그대로 정수로 유지됩니다.
+- 단위가 붙은 수치(`3000ms`, `16GiB`)와 타입 주석(`as int32`)을 가질 수 있습니다.
+- JSON Pointer(RFC 6901)와 JCS(RFC 8785)를 지원합니다.
+- `.jsonbin`은 JustPack으로 채운 뒤 zstd / LZ4 / deflate 중에서 골라 압축합니다.
+- 애드온으로 파서, 포매터, 검증, 쿼리, 변환, 시리얼라이저, 최적화, 미들웨어, 독자 타입, 에러 핸들러를 추가할 수 있습니다.
+
+## 지원 환경
+
+| 언어 | 텍스트 | `.jsonbin` | Extension API |
+| --- | --- | --- | --- |
+| Rust | 완전 | 완전 | 있음 |
+| Python | 있음 | 있음 | 없음 |
+| JavaScript | 있음 | 있음 | 없음 |
+| Go / C / C++ / C# / Java / PHP / Swift | 읽기 | 읽기 | 없음 |
+
+<Note>
+Python과 JavaScript 구현은 FlashJson 독자 타입 주석을 평가하지 않습니다. 값으로는 건너뛰고 JSON으로 꺼낼 수 있습니다.
+</Note>
+
+## 설치
+
+```bash
+cargo add flashjson
+pip install flashjson
+npm install flashjson
+```
+
+확장자는 `.json`과 `.jsonbin` 두 가지뿐입니다. `.flashjson`이나 `.json9` 같은 별칭은 다루지 않습니다.
+
+## 첫 한 줄
+
+```rust
+let doc = flashjson::from_str("{\"a\":1}")?;
+let text = flashjson::to_json(&doc)?;
+let bin = flashjson::to_jsonbin(&doc)?;
+let back = flashjson::parse_bytes(&bin, &flashjson::ParseOptions::default())?;
+```
+
+## 라이선스
+
+[FlashJson License 1.0](https://github.com/ifuto-people/flashjson/blob/main/LICENSE) — Source Available, 오픈 소스가 아닙니다. Copyright (c) 2026 ifuto-people

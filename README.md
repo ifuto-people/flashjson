@@ -6,7 +6,7 @@ JSON テキスト（`.json`）と、専用バイナリ（`.jsonbin`）を扱う�
 
 Rust 実装が本体です。型付きの FlashJson 構文、JSON Pointer（RFC 6901）、JCS（RFC 8785）、`.jsonbin`（JustPack と zstd / LZ4 / deflate）、Extension API まで含みます。言語バインディングは JSON と `.jsonbin` の読み書きが中心です。
 
-ライセンスは [FlashJson License 1.0](LICENSE) です。公開されたまま使うことはできます。Core の改変と、改変版の再配布はできません。
+**Source Available.** ソースは読めますが、オープンソースではありません。公開されたまま使うことはできます。Core の改変と、改変版の再配布はできません。全文は [FlashJson License 1.0](LICENSE) にあります。
 
 ## Install
 
@@ -109,4 +109,4 @@ const again = fj.decodeJsonbin(blob);
 
 ## License
 
-[FlashJson License 1.0](LICENSE) — Copyright (c) 2026 ifuto-people
+[FlashJson License 1.0](LICENSE) — Source Available, not open source. Copyright (c) 2026 ifuto-people

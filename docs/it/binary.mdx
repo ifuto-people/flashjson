@@ -1,0 +1,98 @@
+---
+title: "Formato binario"
+description: "Intestazione .jsonbin, tag JustPack, compressione e frame DS."
+icon: "binary"
+---
+
+Ci sono due livelli.
+
+1. **`.jsonbin`** — intestazione di 16 byte seguita da un payload JustPack compresso.
+2. **Frame DS** — contenitore esterno per inviare frammenti `.jsonbin`. Porta un marcatore di sincronia, CRC e correzione d'errore.
+
+## Intestazione `.jsonbin`
+
+```text
+offset  size  campo
+0       4     magic "FJSN"
+4       1     version (1)
+5       1     flags
+6       1     compression id
+7       1     profile (4 bit bassi) | layout (4 bit alti)
+8       8     uncompressed length (u64, little endian)
+16      ...   payload
+```
+
+ID di compressione: `0` nessuna, `1` zstd (raw block), `2` LZ4 (block), `3` deflate (raw). Il predefinito `@compress.auto` prova tutti e tre e tiene il più corto.
+
+```rust
+let doc = flashjson::from_str("{\"a\":1}")?;
+let bytes = flashjson::to_jsonbin(&doc)?;
+assert_eq!(&bytes[..4], b"FJSN");
+let back = flashjson::parse_bytes(&bytes, &flashjson::ParseOptions::default())?;
+```
+
+La lunghezza decompressa è limitata a 64MiB. Una discrepanza tra intestazione e payload è un errore.
+
+## JustPack
+
+JustPack dispone i valori JSON direttamente. Si basa su CBOR e aggiunge stringhe corte impacchettate e array omogenei impacchettati.
+
+| Primo byte | Significato |
+| --- | --- |
+| `0x00`–`0x3F` | Intero da 0 a 63 |
+| `0x40`–`0x5F` | Stringa corta a 6 bit (lunghezza nei 5 bit bassi) |
+| `0x80`–`0x8F` | Mappa (lunghezza nei 4 bit bassi) |
+| `0x90`–`0x9F` | Array (lunghezza nei 4 bit bassi) |
+| `0xA0`–`0xBF` | Stringa (lunghezza nei 5 bit bassi) |
+| `0xC0` | null |
+| `0xC2` / `0xC3` | false / true |
+| `0xCB` | Double (little endian) |
+| `0xCC`–`0xCF` | Intero senza segno 8/16/32/64 |
+| `0xD0`–`0xD3` | Intero con segno 8/16/32/64 |
+| `0xD9` / `0xDB` | Stringa con lunghezza u8 / u32 |
+| `0xDC` | Array di interi omogeneo |
+| `0xDD` | Array di interi a delta |
+| `0xDE` / `0xDF` | Array / mappa con lunghezza u32 |
+| `0xE0`–`0xFF` | Intero da -32 a -1 |
+
+Le stringhe composte solo da `a`–`z`, `0`–`9`, `-` e `_` occupano sei bit per carattere. Le chiavi JSON rientrano spesso in questo alfabeto, quindi i nomi delle chiavi si riducono bene.
+
+Gli array di interi con 16 o più elementi usano la larghezza minima che contiene ogni elemento (1, 2, 3 o 4 byte). Se ogni delta è sotto 128, l'array passa a delta zigzag a lunghezza variabile, che comprime molto le sequenze di ID.
+
+<Note>
+`.jsonbin` serve a leggere rapidamente valori equivalenti a JSON. Non conserva annotazioni di tipo né unità. Per un round trip usa `to_flashjson`.
+</Note>
+
+## Frame DS
+
+```text
++--------+------------------+------------------+--------+
+|  ASM   |      header      |       body       |  FECF  |
+| 4 byte |      16 byte     | variabile        | 4 byte |
++--------+------------------+------------------+--------+
+```
+
+Il marcatore di sincronia (ASM) è `1A CF FC 1D`. Il ricevente cerca una corrispondenza esatta, poi riprova tollerando fino a tre bit errati.
+
+L'intestazione è di 16 byte: versione, flag, numero di sequenza (u16), lunghezza del payload (u16), i 16 bit bassi di un hash di schema e HeaderCRC (CRC-16/CCITT-FALSE).
+
+| Bit flag | Nome | Significato |
+| --- | --- | --- |
+| 0 | `FECF` | È presente un CRC32C finale |
+| 1 | `RS` | Codificato Reed-Solomon |
+| 5 | `ILV` | Interleaved |
+| 6 | `TMR` | Intestazione triplicata |
+
+- **TMR**: l'intestazione è scritta tre volte e il ricevente vota byte per byte. Una copia danneggiata è recuperabile.
+- **ILV**: riordino con profondità 4 per distribuire gli errori a raffica.
+- **RS**: RS(255, 223) su GF(2^8), polinomio primitivo `0x187`, radici del generatore da α^112 a α^143. Corregge fino a 16 byte; con 17 o più restituisce un errore invece di dati corrotti.
+- **FECF**: CRC-32C (Castagnoli) sull'intero frame.
+
+```rust
+let frame = flashjson::ds_encode(3, b"abc", true)?;
+let (seq, payload) = flashjson::ds_decode(&frame)?;
+assert_eq!(seq, 3);
+assert_eq!(payload, b"abc");
+```
+
+Il payload è limitato a 4096 byte. Questo frame non è il formato interno di `.jsonbin`; è il contenitore esterno per l'invio a frammenti.

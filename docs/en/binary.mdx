@@ -1,0 +1,98 @@
+---
+title: "Binary format"
+description: "The .jsonbin header, JustPack tags, compression, and DS frames."
+icon: "binary"
+---
+
+There are two layers.
+
+1. **`.jsonbin`** — a 16-byte header followed by a compressed JustPack payload.
+2. **DS frames** — an outer container for sending `.jsonbin` fragments side by side. It carries a sync marker, CRCs, and forward error correction.
+
+## `.jsonbin` header
+
+```text
+offset  size  field
+0       4     magic "FJSN"
+4       1     version (1)
+5       1     flags
+6       1     compression id
+7       1     profile (low 4 bits) | layout (high 4 bits)
+8       8     uncompressed length (u64, little endian)
+16      ...   payload
+```
+
+Compression IDs: `0` none, `1` zstd (raw block), `2` LZ4 (block), `3` deflate (raw). The default `@compress.auto` tries all three and keeps the shortest.
+
+```rust
+let doc = flashjson::from_str("{\"a\":1}")?;
+let bytes = flashjson::to_jsonbin(&doc)?;
+assert_eq!(&bytes[..4], b"FJSN");
+let back = flashjson::parse_bytes(&bytes, &flashjson::ParseOptions::default())?;
+```
+
+The decompressed length is capped at 64MiB. A mismatch between the header length and the payload is an error.
+
+## JustPack
+
+JustPack lays out JSON values directly. It builds on CBOR and adds packed short strings and packed homogeneous arrays.
+
+| First byte | Meaning |
+| --- | --- |
+| `0x00`–`0x3F` | Integer 0 to 63 |
+| `0x40`–`0x5F` | 6-bit packed short string (length in low 5 bits) |
+| `0x80`–`0x8F` | Map (length in low 4 bits) |
+| `0x90`–`0x9F` | Array (length in low 4 bits) |
+| `0xA0`–`0xBF` | String (length in low 5 bits) |
+| `0xC0` | null |
+| `0xC2` / `0xC3` | false / true |
+| `0xCB` | Double (little endian) |
+| `0xCC`–`0xCF` | Unsigned 8/16/32/64 |
+| `0xD0`–`0xD3` | Signed 8/16/32/64 |
+| `0xD9` / `0xDB` | String with u8 / u32 length |
+| `0xDC` | Homogeneous integer array |
+| `0xDD` | Delta-encoded integer array |
+| `0xDE` / `0xDF` | Array / map with u32 length |
+| `0xE0`–`0xFF` | Integer -32 to -1 |
+
+Strings made only of `a`–`z`, `0`–`9`, `-`, and `_` pack six bits per character. JSON keys usually fall in that alphabet, so key names shrink well.
+
+Integer arrays of 16 or more elements use the smallest width that fits every element (1, 2, 3, or 4 bytes). If every delta is under 128, the array switches to zigzag variable-length deltas, which compresses sequences of IDs sharply.
+
+<Note>
+`.jsonbin` is a format for reading JSON-equivalent values quickly. It does not preserve type annotations or units. Use `to_flashjson` when you need a round trip.
+</Note>
+
+## DS frames
+
+```text
++--------+------------------+------------------+--------+
+|  ASM   |      header      |       body       |  FECF  |
+| 4 byte |      16 byte     | variable         | 4 byte |
++--------+------------------+------------------+--------+
+```
+
+The sync marker (ASM) is `1A CF FC 1D`. A receiver looks for an exact match, then retries allowing up to three bit errors.
+
+The header is 16 bytes: version, flags, sequence number (u16), payload length (u16), the low 16 bits of a schema hash, and a HeaderCRC (CRC-16/CCITT-FALSE).
+
+| Flag bit | Name | Meaning |
+| --- | --- | --- |
+| 0 | `FECF` | A trailing CRC32C is present |
+| 1 | `RS` | Reed-Solomon coded |
+| 5 | `ILV` | Interleaved |
+| 6 | `TMR` | Header triplicated |
+
+- **TMR**: the header is written three times and the receiver takes a per-byte majority vote. One damaged copy is recoverable.
+- **ILV**: reorder with depth 4 to spread burst errors.
+- **RS**: RS(255, 223) over GF(2^8), primitive polynomial `0x187`, generator roots from α^112 to α^143. Corrects up to 16 bytes; 17 or more returns an error rather than silently corrupt data.
+- **FECF**: CRC-32C (Castagnoli) over the whole frame.
+
+```rust
+let frame = flashjson::ds_encode(3, b"abc", true)?;
+let (seq, payload) = flashjson::ds_decode(&frame)?;
+assert_eq!(seq, 3);
+assert_eq!(payload, b"abc");
+```
+
+Payloads are capped at 4096 bytes. This frame is not the internal `.jsonbin` layout; it is the outer container for sending fragments.
