@@ -1,0 +1,49 @@
+---
+title: "FAQ"
+description: "Domande frequenti."
+icon: "circle-question"
+---
+
+## Posso usarlo come JSON normale?
+
+Sì. Senza direttive viene letto come JSON ordinario. Commenti e virgole finali sono disattivati per impostazione predefinita, quindi la superficie accettata resta dentro il JSON normale.
+
+## Perché solo `.json` e `.jsonbin`?
+
+Ogni estensione in più significa più configurazione per editor e CI. Il contenuto FlashJson salvato in `.json` si analizza comunque con gli strumenti JSON esistenti dove è JSON valido, il che riduce le collisioni.
+
+## I tipi funzionano in Python o JavaScript?
+
+No. Le annotazioni di tipo vengono saltate e si restituisce solo il valore. Usa la build Rust quando serve il controllo dei tipi.
+
+## Cosa rende veloce `.jsonbin`?
+
+Nessuna rianalisi del testo. I nomi delle chiavi stanno in sei bit per carattere e le serie di interi usano la codifica a delta. La compressione si sceglie tra zstd, LZ4 e deflate.
+
+## Cosa fa `@binparse`?
+
+Abbassa il documento a una rappresentazione binaria al caricamento, così gli accessi successivi sono più rapidi. Conviene quando il lavoro è fatto soprattutto di ricerche per puntatore.
+
+## È adatto a lavori di sicurezza?
+
+`@profile.sec` rifiuta chiavi che portano all'inquinamento del prototipo, controlli bidirezionali e surrogati isolati. `@canonical.jcs` dà la normalizzazione RFC 8785. Non è crittografia; firma e hash vanno fatti a parte.
+
+## Posso modificare il nucleo?
+
+No. La FlashJson License 1.0 lo vieta. Se manca qualcosa nella Extension API, apri una issue.
+
+## Posso distribuire un addon?
+
+Sì. Gli addon sono opera tua. Registrali con `install` e metti una versione nel `Manifest`.
+
+## I numeri tornano arrotondati
+
+I valori diventano double quando vengono scritti in `.jsonbin`, convertiti con `as f64` o normalizzati con JCS. Come testo, gli interi restano a precisione arbitraria e i decimali restano decimali.
+
+## Le chiavi duplicate falliscono
+
+Il predefinito è `@duplicate_keys.deny`. Passa a `@duplicate_keys.overwrite` o `@duplicate_keys.firstkey`.
+
+## Come leggo le variabili d'ambiente?
+
+Aggiungi `@allow_env`. Non abilitarlo per input non fidato.

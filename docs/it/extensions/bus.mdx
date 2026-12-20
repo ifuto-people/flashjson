@@ -1,0 +1,45 @@
+---
+title: "Bus degli addon"
+description: "Gli addon si scambiano valori su canali con nome."
+icon: "comments"
+---
+
+Gli addon possono inviare messaggi su canali con nome. Il nucleo li inoltra soltanto e non ispeziona la carica.
+
+## Iscriversi
+
+```rust
+api.subscribe("acme.chan", |from: &str, channel: &str, payload: &flashjson::Node| {
+    println!("{from} -> {channel}: {:?}", payload.kind);
+});
+```
+
+`subscribe` prende `&self`, quindi funziona dentro `register` o dopo l'installazione.
+
+## Emettere
+
+```rust
+let ping = flashjson::Node::new(
+    flashjson::NodeKind::Str("ping".into()),
+    flashjson::Span::new(0, 0),
+);
+flashjson::ext::emit("acme.json", "acme.chan", &ping)?;
+```
+
+- Il primo argomento è l'ID dell'addon mittente. Un mittente non registrato fallisce.
+- Un mittente non riceve i propri messaggi.
+- Nomi di canale e ID degli addon non possono usare nomi riservati.
+
+## Usi
+
+- Passare un formato personalizzato da un parser a un validatore di un altro addon.
+- Distribuire impostazioni condivise ai serializzatori.
+- Raccogliere un registro di audit in un addon separato.
+
+## Rimozione
+
+`uninstall` rimuove ogni iscrizione registrata dall'addon.
+
+<Note>
+Il bus è una chiamata sincrona nello stesso processo. Un lavoro pesante in un iscritto blocca il chiamante.
+</Note>

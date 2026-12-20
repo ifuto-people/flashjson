@@ -1,0 +1,81 @@
+---
+title: "Vue d'ensemble de la syntaxe"
+description: "Ordre de lecture, différences avec le JSON ordinaire et les deux sorties."
+icon: "code"
+---
+
+Un document FlashJson commence par des directives (`@...`), suivies d'une valeur. Sans directive, il est lu comme du JSON ordinaire.
+
+```text
+@strict
+@profile.core
+{"a": 1 as int32}
+```
+
+## Ordre de lecture
+
+1. Les directives en tête construisent la configuration.
+2. Le reste est lu comme une valeur.
+3. Les annotations de type et les modificateurs sont évalués.
+4. Les ancres et les patches sont appliqués.
+
+## Différences avec le JSON ordinaire
+
+| Élément | Par défaut | Directive |
+| --- | --- | --- |
+| Commentaires | Refusés | `@allow_comments` |
+| Virgule finale | Refusée | `@trailing_comma.true` |
+| Séparateur `1_000` | Accepté | `@compat.json` le refuse |
+| Hexadécimal, binaire, octal | Acceptés | `@compat.json` les refuse |
+| Guillemets simples | Refusés | `@allow_single_quotes` |
+| Chaînes brutes `r"..."` | Acceptées | `@compat.json` les refuse |
+| Chaînes multilignes | Acceptées | `@compat.json` les refuse |
+| Clés sans guillemets | Refusées | `@allow_unquoted_keys` |
+| `NaN` / `Infinity` | Refusés | `@allow_nan` / `@allow_inf` |
+| Clés dupliquées | Erreur | `@duplicate_keys.overwrite` |
+| BOM initial | Refusé | `@encoding.utf8-strict.bom.deleteuse` |
+
+## Les deux sorties
+
+- `to_json` renvoie du JSON ordinaire. Unités et modificateurs sont perdus.
+- `to_flashjson` conserve la représentation FlashJson, y compris des modificateurs comme `immutable`.
+
+```rust
+let doc = flashjson::from_str("@no-as-any\n3000ms")?;
+assert_eq!(doc.to_json()?, "3000ms");
+assert_eq!(doc.to_flashjson()?, "3000ms");
+```
+
+## Normalisation
+
+`@canonical.jcs` trie les clés et raccourcit les nombres selon RFC 8785. Disponible seulement dans le profil Sec.
+
+```text
+@profile.sec
+@canonical.jcs
+{"b": 1, "a": 2}
+```
+
+## Forme des directives
+
+Les directives prennent la forme `@nom`, `@nom.valeur` ou `@nom.valeur.valeur`. Certaines directives booléennes acceptent la forme nue et la traitent comme `true`.
+
+```text
+@allow_comments
+@allow_comments.false
+@max_depth.128
+@compress.zstd
+```
+
+## Plusieurs fichiers
+
+`@import` inclut un autre fichier, résolu par rapport à `base_dir`.
+
+```text
+@import "common.json"
+{"own": 1}
+```
+
+<Warning>
+`@import` et `@allow_env` sont dangereux avec une entrée non fiable. Les deux sont désactivés par défaut.
+</Warning>

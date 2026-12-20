@@ -1,0 +1,67 @@
+---
+title: "JustPack"
+description: "Disposizione dei byte, tabella dei tag, stringhe a 6 bit e array omogenei."
+icon: "layer-group"
+---
+
+JustPack dispone direttamente i valori JSON. Si basa su CBOR e aggiunge stringhe corte impacchettate e array omogenei impacchettati.
+
+## Tabella dei tag
+
+| Primo byte | Significato |
+| --- | --- |
+| `0x00`–`0x3F` | Intero da 0 a 63 |
+| `0x40`–`0x5F` | Stringa corta a 6 bit (lunghezza nei 5 bit bassi) |
+| `0x60`–`0x7F` | Riservato |
+| `0x80`–`0x8F` | Mappa (lunghezza nei 4 bit bassi) |
+| `0x90`–`0x9F` | Array (lunghezza nei 4 bit bassi) |
+| `0xA0`–`0xBF` | Stringa (lunghezza nei 5 bit bassi) |
+| `0xC0` | null |
+| `0xC2` / `0xC3` | false / true |
+| `0xCB` | Double (little endian) |
+| `0xCC`–`0xCF` | Intero senza segno 8/16/32/64 |
+| `0xD0`–`0xD3` | Intero con segno 8/16/32/64 |
+| `0xD9` | Stringa con lunghezza u8 |
+| `0xDB` | Stringa con lunghezza u32 |
+| `0xDC` | Array di interi omogeneo o array di double |
+| `0xDD` | Array di interi a delta |
+| `0xDE` | Array con lunghezza u32 |
+| `0xDF` | Mappa con lunghezza u32 |
+| `0xE0`–`0xFF` | Intero da -32 a -1 |
+
+## Stringhe a 6 bit
+
+Le stringhe composte solo da `a`–`z`, `0`–`9`, `-` e `_` occupano sei bit per carattere. La lunghezza sta nei 5 bit bassi del tag.
+
+```text
+"user_id"  ->  0x40 | 7, sette byte di codici a 6 bit
+```
+
+Le chiavi JSON rientrano spesso in questo alfabeto, quindi i nomi delle chiavi si riducono bene.
+
+## Array omogenei
+
+Un array di 16 o più interi senza unità usa `0xDC`.
+
+```text
+0xDC | width | length(u32) | elementi
+```
+
+`width` è 1, 2, 3 o 4, il minimo che contiene ogni elemento. Se ogni delta è sotto 128, il codificatore passa a `0xDD` e memorizza delta zigzag a lunghezza variabile dall'inizio, il che comprime molto le sequenze di ID.
+
+Anche gli array di soli decimali usano `0xDC`, con `10` al posto della larghezza per indicare una serie di double.
+
+## Gestione dei numeri
+
+- Gli interi mantengono la precisione. Valori fuori da `u64` e `i64` sono errori.
+- I decimali diventano double. Il numero di cifre di `decimal<P>` si perde in `.jsonbin`.
+
+## Limiti di lettura
+
+- La lunghezza dell'array è limitata a un milione (`0xDC` e `0xDD`).
+- Byte in eccesso dopo il valore sono un errore.
+- Un tag sconosciuto è un errore.
+
+<Note>
+`.jsonbin` serve a leggere rapidamente valori equivalenti a JSON. Non conserva annotazioni di tipo né unità. Per un ciclo senza perdite usa `to_flashjson`.
+</Note>

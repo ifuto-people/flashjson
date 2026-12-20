@@ -1,0 +1,62 @@
+---
+title: "クイックスタート"
+description: "入れて、読んで、バイナリにして、戻す。"
+icon: "play"
+---
+
+<Steps>
+  <Step title="入れる">
+    ```bash
+    cargo add flashjson
+    pip install flashjson
+    npm install flashjson
+    ```
+  </Step>
+  <Step title="読む">
+    ```rust
+    let doc = flashjson::from_str("{\"a\":1}")?;
+    let text = flashjson::to_json(&doc)?;
+    ```
+  </Step>
+  <Step title="バイナリにする">
+    ```rust
+    let bin = flashjson::to_jsonbin(&doc)?;
+    let back = flashjson::parse_bytes(&bin, &flashjson::ParseOptions::default())?;
+    ```
+  </Step>
+  <Step title="型を書く">
+    型注釈は Rust 実装だけが評価します。
+
+    ```text
+    @strict
+    {"timeout": 3000ms, "ratio": 0.4 as probability}
+    ```
+  </Step>
+</Steps>
+
+## ファイルを読む
+
+拡張子は `.json` と `.jsonbin` の 2 つだけです。`parse_file` は中身を見て自動で切り替えます。
+
+```rust
+let doc = flashjson::parse_file("data.jsonbin")?;
+```
+
+## よく使う組み合わせ
+
+```rust
+// 厳格に読む
+let doc = flashjson::from_str("@strict\n{\"id\": 1 as int32}")?;
+
+// 正規化して出力する
+let doc = flashjson::from_str("@profile.sec\n@canonical.jcs\n{\"b\":1,\"a\":2}")?;
+assert_eq!(doc.to_json()?, "{\"a\":2,\"b\":1}");
+
+// zstd で固定して書き出す
+let bin = flashjson::to_jsonbin_with(&doc, 1)?;
+assert_eq!(bin[6], 1);
+```
+
+<Warning>
+`.flashjson` や `.json9` のような別名拡張子は扱いません。JSON として置くか、`.jsonbin` にしてください。
+</Warning>

@@ -1,0 +1,103 @@
+---
+title: "Anchors and patches"
+description: "Reuse values, read the environment, apply patches, and assert."
+icon: "link"
+---
+
+## Anchors
+
+`&name` defines a value and `*name` references it.
+
+```text
+@no-as-any
+{
+  "base": &cpu { "mem": 16 },
+  "gpu": { ...*cpu, "gpus": 4 }
+}
+```
+
+`...*cpu` spreads an object. When a key collides, the later value wins.
+
+A cycle is an error. Depth and expansion counts are capped by `@max_anchor_depth` and `@max_alias_expansions`.
+
+## Environment
+
+`$env("NAME")` reads an environment variable. It is off by default and needs `@allow_env`.
+
+```text
+@allow_env.true
+{"port": $env("PORT", 8080)}
+```
+
+The second argument is the default. When lowering to binary, the default is used if present, otherwise `null`.
+
+## Patches
+
+`@diff` enables a `patch` block.
+
+```text
+@diff
+@no-as-any
+{"timeout": 1, "tags": ["a"]}
+patch {
+  set "timeout" = 5;
+  del "old";
+  append "tags" = "prod";
+}
+```
+
+| Operation | Meaning |
+| --- | --- |
+| `set <ptr> = value` | Replace |
+| `del <ptr>` | Remove |
+| `append <ptr> = value` | Append to an array |
+
+Pointers are JSON Pointer. `move`, `copy`, and `test` are not implemented.
+
+## Assertions
+
+`@assert(expr)` inside a container checks a condition at that point.
+
+```text
+@no-as-any
+{
+@assert(1 + 1 == 2)
+"a": 1
+}
+```
+
+A false condition fails with `ErrorKind::Assert`.
+
+## Modifiers
+
+Modifiers follow a value, separated by commas.
+
+```text
+[14 as int8, immutable, 20 as int8]
+```
+
+| Modifier | Effect |
+| --- | --- |
+| `immutable` | Mark immutable (needs `@can_immutable`) |
+| `logmask` | Mask the whole value (Sec) |
+| `logmask.partial<N>` | Keep the last N characters (Sec) |
+| `logmask.hash` | Replace with a hash (Sec) |
+| `debrc.immutable` / `debrc.logmask` | Clear a bulk setting |
+| `trim` | Trim whitespace |
+| `to_lower` / `to_upper` | Change case |
+| `deprecated("reason")` | Mark deprecated |
+| `default(value)` | Default value |
+
+Without `@can_immutable`, `immutable` is an error. Immutability is opt-in so that callers who expect to write back are not surprised.
+
+## Doc comments
+
+A `///` line becomes the document comment of the following value.
+
+```text
+@no-as-any
+/// timeout in milliseconds
+{"ms": 1}
+```
+
+Read it back from `node.doc`.

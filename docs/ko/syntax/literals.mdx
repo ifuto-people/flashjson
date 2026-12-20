@@ -1,0 +1,143 @@
+---
+title: "리터럴과 수치"
+description: "수치 정밀도, 단위, 문자열 태그, null, 범위."
+icon: "input-numbers"
+---
+
+## 수치
+
+정수는 임의 정밀도입니다. 배정도로 표현할 수 없는 `9007199254740993`도 정수로 남습니다.
+
+```text
+9007199254740993
+```
+
+소수는 10진 그대로 유지하고 필요할 때만 반올림합니다. 반올림은 선언으로 정합니다.
+
+| 선언 | 동작 |
+| --- | --- |
+| `@rounding.half-up` | 사사오입 |
+| `@rounding.half-even` | 은행 반올림 |
+| `@rounding.ceil` / `floor` | 올림·내림 |
+| `@rounding.reject` | 표현 불가면 오류(기본) |
+
+범위 밖 처리는 `@overflow`로 정합니다.
+
+| 선언 | 동작 |
+| --- | --- |
+| `@overflow.reject` | 오류(기본) |
+| `@overflow.clamp` | 범위 안으로 |
+| `@overflow.promote` | 넓은 타입으로 승격 |
+| `@overflow.wrap` | 순환 |
+
+## 수치 표기
+
+```text
+1_000_000       // 구분자 (허용, @compat.json에서 금지)
+0xFF 0b1010 0o10 // 16진·2진·8진 (기본 허용)
+-0              // @normalize_neg_zero로 0
+1e-7            // 지수
+```
+
+## 단위
+
+수치 바로 뒤에 공백 없이 씁니다.
+
+```text
+3000ms
+16GiB
+36.5C
+```
+
+`12as`나 `12foo`처럼 단위로 해석할 수 없는 단어가 붙으면 오류입니다. 모르는 단위는 `@units.strict`로 거부할 수 있습니다.
+
+## 문자열
+
+```text
+"plain"
+'작은따옴표'        // @allow_single_quotes
+r"C:\\Users\\name"  // 원시 문자열 (기본 허용)
+```
+
+## 문자열 태그
+
+문자열 앞에 태그를 두면 내용을 검사합니다.
+
+```text
+sha256"e3b0c442..."
+semver"1.2.3"
+email"a@example.com"
+ipv4"127.0.0.1"
+ipv6"::1"
+color"#AbC"
+ulid"01ARZ3NDEKTSV4RRFFQ69G5FAV"
+dur"PT1H"
+hex"dead_beef"
+b64"aGVsbG8="
+re"^[a-z]+$"
+d"123.45"
+t"2026-12-19T12:54:31+09:00"
+u"550e8400-e29b-41d4-a716-446655440000"
+```
+
+| 태그 | 검사 | 정규화 |
+| --- | --- | --- |
+| `sha256` | 64자리 16진 | 소문자화 |
+| `semver` | SemVer 2.0 | 없음 |
+| `email` | 간이 RFC 5322 | 없음 |
+| `ipv4` / `ipv6` | 주소로 타당 | 없음 |
+| `color` | `#rgb` 또는 `#rrggbb` | 소문자화 |
+| `ulid` | 26자 Crockford Base32 | 대문자화 |
+| `dur` | ISO 8601 기간 또는 단축형 | 없음 |
+| `hex` | 짝수 자리 16진 | `_` 제거 |
+| `b64` | Base64 | 없음 |
+| `re` | 내장 엔진으로 컴파일 가능 | 없음 |
+| `d` | 10진 소수 | Decimal |
+| `t` | RFC 3339 | 없음 |
+| `u` | UUID | 소문자화 |
+
+## null
+
+`null`은 그대로 `null`입니다. 타입을 붙이면 타입 있는 null이 되고 이유를 적을 수 있습니다.
+
+```text
+null.str(redacted)
+```
+
+`null as int32`는 `int32`에 속할 수 없으므로 오류입니다. null에 타입을 주려면 `null.int32` 형태를 씁니다.
+
+## 불리언과 특수값
+
+`true`, `false`는 항상 쓸 수 있습니다. `NaN`과 `Infinity`는 기본 불가이며 `@allow_nan`, `@allow_inf`로 엽니다.
+
+## 범위
+
+`..=`는 정수 범위를 그 자리에서 전개합니다.
+
+```text
+@no-as-any
+0..=100 step 10
+```
+
+`step`을 생략하면 1입니다. 전개 수는 `@max_range_elems`(기본 65536)로 제한됩니다.
+
+## 병합 연산자
+
+`??`는 왼쪽이 `null`일 때만 오른쪽을 돌려줍니다.
+
+```text
+@no-as-any
+null ?? 7
+```
+
+## 문서 주석
+
+`///` 줄은 바로 뒤 값의 문서로 보관됩니다.
+
+```text
+@no-as-any
+/// timeout in milliseconds
+{"ms": 1}
+```
+
+`node.doc`에서 꺼낼 수 있습니다.

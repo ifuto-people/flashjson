@@ -4,22 +4,22 @@ description: "A parser for JSON and .jsonbin, with type annotations, canonicaliz
 icon: "bolt"
 ---
 
-FlashJson parses JSON text (`.json`) and a binary form (`.jsonbin`) that machines can read directly. The Rust crate is the core. Python and JavaScript ship smaller implementations that read and write JSON and `.jsonbin` only.
+FlashJson parses JSON text (`.json`) and a binary form (`.jsonbin`) that machines read directly. The Rust crate is the core. Python and JavaScript ship smaller implementations that read and write JSON and `.jsonbin` only.
 
 **Source Available.** You can read the source, but this is not open source. You may use it as published. You may not modify the core or redistribute a modified copy. The full text is in `LICENSE`.
 
 <Columns cols={2}>
-  <Card title="Syntax" icon="code" href="/syntax">
+  <Card title="Quickstart" icon="play" href="/en/quickstart">
+    Get the first line running.
+  </Card>
+  <Card title="Syntax" icon="code" href="/en/syntax/overview">
     What is added on top of plain JSON.
   </Card>
-  <Card title="Binary format" icon="binary" href="/binary">
+  <Card title="Binary format" icon="binary" href="/en/binary/jsonbin">
     FJSN header, JustPack, DS frames.
   </Card>
-  <Card title="API" icon="square-terminal" href="/api">
-    Rust, Python, JavaScript, and others.
-  </Card>
-  <Card title="Internals" icon="sitemap" href="/internals">
-    Modules, compression, security, tests.
+  <Card title="Extension API" icon="puzzle-piece" href="/en/extensions/overview">
+    The seam for adding parsers and types.
   </Card>
 </Columns>
 
@@ -29,7 +29,7 @@ FlashJson parses JSON text (`.json`) and a binary form (`.jsonbin`) that machine
 - Values can carry units (`3000ms`, `16GiB`) and type annotations (`as int32`).
 - JSON Pointer (RFC 6901) and JCS (RFC 8785) are supported.
 - `.jsonbin` packs values with JustPack, then compresses with zstd, LZ4, or deflate.
-- Addons can add parsers, formatters, validators, queries, converters, serializers, optimizers, middleware, custom types, and error handlers.
+- Addons add parsers, formatters, validators, queries, converters, serializers, optimizers, middleware, custom types, and error handlers.
 
 ## Support
 

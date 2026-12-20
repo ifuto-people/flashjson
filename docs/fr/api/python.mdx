@@ -1,0 +1,59 @@
+---
+title: "API Python"
+description: "Fonctions et limites du module flashjson."
+icon: "python"
+---
+
+```python
+import flashjson
+```
+
+## Fonctions
+
+| Fonction | Rôle |
+| --- | --- |
+| `parse(text)` | Analyse du texte JSON ou FlashJson |
+| `to_json(value)` | Émet une chaîne JSON |
+| `encode_jsonbin(value, compression=0)` | Construit `.jsonbin` |
+| `decode_jsonbin(buf)` | Lit `.jsonbin` |
+| `encode_justpack(value)` | Écrit JustPack seulement |
+| `decode_justpack(buf)` | Lit JustPack |
+
+## Usage
+
+```python
+value = flashjson.parse('{"a": 1}')
+text = flashjson.to_json(value)
+blob = flashjson.encode_jsonbin(value, 0)
+value = flashjson.decode_jsonbin(blob)
+```
+
+## Identifiants de compression
+
+Le second argument de `encode_jsonbin` vaut `0` aucune, `1` zstd, `2` LZ4 ou `3` deflate.
+
+```python
+for cid in (0, 1, 2, 3):
+    packed = flashjson.encode_jsonbin({"k": "v"}, cid)
+    assert flashjson.decode_jsonbin(packed)["k"] == "v"
+```
+
+## Entrée acceptée
+
+- JSON ordinaire
+- Commentaires de ligne et de bloc
+- Chaînes étiquetées pour `sha256`, `semver`, `email`, `ipv4`, `ipv6`, `color`, `ulid`, `dur`, `hex`, `b64`, `re`, `d`, `t`, `u`
+
+## Limites
+
+- Les annotations de type (`as int32`) et les unités ne sont pas évaluées. Seule la valeur est renvoyée.
+- Les directives comme `@strict` sont ignorées.
+- Nécessite Python 3.10 ou plus récent.
+
+## Tests
+
+```bash
+python libs/python/test_flashjson.py
+```
+
+Le test lit `target/golden*.jsonbin` et compare à la sortie Rust.

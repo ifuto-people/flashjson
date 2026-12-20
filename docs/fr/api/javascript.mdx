@@ -1,0 +1,45 @@
+---
+title: "API JavaScript"
+description: "Fonctions et limites du paquet flashjson."
+icon: "js"
+---
+
+```js
+const fj = require("flashjson");
+```
+
+## Fonctions
+
+| Fonction | Rôle |
+| --- | --- |
+| `parse(text)` | Analyse du texte JSON ou FlashJson |
+| `toJson(value)` | Émet une chaîne JSON |
+| `encodeJsonbin(value, compression = 0)` | Construit `.jsonbin` |
+| `decodeJsonbin(buf)` | Lit `.jsonbin` |
+| `encodeJustpack(value)` | Écrit JustPack seulement |
+| `decodeJustpack(buf)` | Lit JustPack |
+
+## Usage
+
+```js
+const value = fj.parse('{"a":1}');
+const text = fj.toJson(value);
+const blob = fj.encodeJsonbin(value, 0);
+const again = fj.decodeJsonbin(blob);
+```
+
+`decodeJsonbin` accepte `Buffer` et `Uint8Array`.
+
+## Limites
+
+- Les annotations de type et les unités ne sont pas évaluées.
+- Les entiers sont traités dans la plage de `Number`. Au-delà, il faut les lire comme des chaînes.
+- Node.js uniquement ; pas de build navigateur.
+
+## Tests
+
+```bash
+node libs/javascript/test.js
+```
+
+Le test lit `target/golden*.jsonbin` et compare à la sortie Rust.

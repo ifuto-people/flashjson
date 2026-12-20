@@ -1,0 +1,82 @@
+---
+title: ".jsonbin"
+description: "FJSN ヘッダ、圧縮 ID、プロファイル、読み書き。"
+icon: "binary"
+---
+
+`.jsonbin` は FlashJson のバイナリ表現です。先頭 16 バイトのヘッダと、圧縮された JustPack ペイロードからなります。拡張子は `.jsonbin` だけです。
+
+## ヘッダ
+
+```text
+offset  size  field
+0       4     magic "FJSN"
+4       1     version (1)
+5       1     flags
+6       1     compression id
+7       1     profile (下位 4bit) | layout (上位 4bit)
+8       8     uncompressed length (u64, little endian)
+16      ...   payload
+```
+
+### 圧縮 ID
+
+| ID | 方式 |
+| --- | --- |
+| `0` | 無圧縮 |
+| `1` | zstd（raw block） |
+| `2` | LZ4（block） |
+| `3` | deflate（raw） |
+
+`@compress.auto`（既定）では 3 方式を試し、いちばん短いものを選びます。`@compress.none`、`.zstd`、`.lz4`、`.deflate` で固定できます。
+
+### flags
+
+現在使っているのは bit 0 だけで、圧縮されているかどうかを表します。
+
+### profile
+
+下位 4bit はプロファイル（`0` core、`1` sec、`2` ml、`3` full）、上位 4bit はレイアウト版（現在は `2`）です。
+
+## 書き出し
+
+```rust
+let doc = flashjson::from_str("{\"a\":1}")?;
+let bytes = flashjson::to_jsonbin(&doc)?;
+assert_eq!(&bytes[..4], b"FJSN");
+```
+
+圧縮を固定する場合:
+
+```rust
+let bytes = flashjson::to_jsonbin_with(&doc, 1)?; // zstd
+assert_eq!(bytes[6], 1);
+```
+
+## 読み込み
+
+```rust
+let doc = flashjson::parse_bytes(&bytes, &flashjson::ParseOptions::default())?;
+```
+
+`parse_bytes` は先頭 4 バイトを見て `.jsonbin` かどうかを判定します。違えば UTF-8 のテキストとして読みます。
+
+## 制限
+
+展開後の長さは 64MiB を超えるとエラーです。ヘッダの長さと実際のペイロード長が食い違う場合もエラーになります。
+
+<Warning>
+`.jsonbin` の読み込みは、内部で一度 FlashJson テキストに戻してから再解析します。信頼できない入力に対しては `@max_depth` などの制限が効いた状態で読んでください。
+</Warning>
+
+## 何が失われるか
+
+`.jsonbin` は値だけを持ちます。次の情報は失われます。
+
+- 型注釈（`as int32`）
+- 単位（`3000ms` の `ms`）
+- 修飾子（`immutable`、`logmask`）
+- ドキュメントコメント
+- 10 進の桁数（倍精度に落ちる）
+
+型や単位を含めて往復させたいときは `to_flashjson` のテキストを使ってください。

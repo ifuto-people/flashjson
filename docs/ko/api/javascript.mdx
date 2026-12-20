@@ -1,0 +1,45 @@
+---
+title: "JavaScript API"
+description: "flashjson 패키지의 함수와 제약."
+icon: "js"
+---
+
+```js
+const fj = require("flashjson");
+```
+
+## 함수
+
+| 함수 | 내용 |
+| --- | --- |
+| `parse(text)` | JSON / FlashJson 텍스트 읽기 |
+| `toJson(value)` | JSON 문자열로 |
+| `encodeJsonbin(value, compression = 0)` | `.jsonbin` 생성 |
+| `decodeJsonbin(buf)` | `.jsonbin` 읽기 |
+| `encodeJustpack(value)` | JustPack만 기록 |
+| `decodeJustpack(buf)` | JustPack 읽기 |
+
+## 사용
+
+```js
+const value = fj.parse('{"a":1}');
+const text = fj.toJson(value);
+const blob = fj.encodeJsonbin(value, 0);
+const again = fj.decodeJsonbin(blob);
+```
+
+`decodeJsonbin`은 `Buffer`와 `Uint8Array`를 모두 받습니다.
+
+## 제약
+
+- 타입 주석과 단위는 평가하지 않습니다.
+- 정수는 `Number` 범위에서 다룹니다. 그보다 큰 정수는 문자열로 읽어야 합니다.
+- Node.js 전용이며 브라우저 빌드는 없습니다.
+
+## 테스트
+
+```bash
+node libs/javascript/test.js
+```
+
+`target/golden*.jsonbin`을 읽어 Rust 구현과 같은 값인지 확인합니다.

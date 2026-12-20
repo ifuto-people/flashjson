@@ -1,0 +1,57 @@
+---
+title: "インストール"
+description: "レジストリ、リポジトリ、VS Code。"
+icon: "download"
+---
+
+## パッケージレジストリ
+
+```bash
+cargo add flashjson
+pip install flashjson
+npm install flashjson
+```
+
+Rust は依存クレートがありません。`rust-version = "1.85"`、edition は 2024 です。
+
+## リポジトリから
+
+```bash
+git clone https://github.com/ifuto-people/flashjson.git
+cd flashjson
+cargo test
+```
+
+## 言語別の追加
+
+| 言語 | 追加の手順 |
+| --- | --- |
+| Python | なし（`flashjson.py` 単体） |
+| JavaScript | なし（Node.js 18 以上） |
+| Go | `libs/go` を `go test ./...` で確認 |
+| C# | `dotnet run --project libs/csharp` |
+| C / C++ | `libs/c/` と `libs/cpp/` を直接インクルード |
+| Java | `libs/java/FlashJson.java` を `javac` |
+| PHP | `libs/php/flashjson.php` を `require` |
+| Swift | `libs/swift/` を `swift build` |
+
+## VS Code
+
+`.json` の強調表示、診断、整形、`.jsonbin` の展開を行う拡張があります。
+
+```bash
+code --install-extension editors/vscode/flashjson-1.0.1.vsix
+```
+
+## ビルド時の注意
+
+Windows では `unsafe` を禁止し、OS 乱数取得の 1 箇所だけを例外にしています。それ以外のプラットフォームでは `unsafe` を完全に禁じています。C の FFI を使う埋め込みをしたい場合は、この制約に引っかかります。
+
+## 機能の確認
+
+```bash
+cargo test
+cargo test --test cross
+```
+
+`cross` は `target/` に golden ファイルを書き出します。各言語のテストはそれを読みます。

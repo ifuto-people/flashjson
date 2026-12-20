@@ -4,22 +4,22 @@ description: "Un parser per JSON e .jsonbin, con annotazioni di tipo, normalizza
 icon: "bolt"
 ---
 
-FlashJson è un parser per testo JSON compatibile (`.json`) e per un formato binario (`.jsonbin`) leggibile direttamente dalla macchina. Il crate Rust è il nucleo. Python e JavaScript hanno implementazioni più piccole che leggono e scrivono solo JSON e `.jsonbin`.
+FlashJson analizza testo JSON compatibile (`.json`) e un formato binario (`.jsonbin`) leggibile direttamente dalla macchina. Il crate Rust è il nucleo. Python e JavaScript hanno implementazioni più piccole che leggono e scrivono solo JSON e `.jsonbin`.
 
 **Source Available.** Il codice si può leggere, ma non è open source. Si può usare così com'è pubblicato. Non si può modificare il nucleo né redistribuire una copia modificata. Il testo completo è in `LICENSE`.
 
 <Columns cols={2}>
-  <Card title="Sintassi" icon="code" href="/syntax">
+  <Card title="Avvio rapido" icon="play" href="/it/quickstart">
+    La prima riga in funzione.
+  </Card>
+  <Card title="Sintassi" icon="code" href="/it/syntax/overview">
     Cosa si aggiunge al JSON normale.
   </Card>
-  <Card title="Formato binario" icon="binary" href="/binary">
+  <Card title="Formato binario" icon="binary" href="/it/binary/jsonbin">
     Intestazione FJSN, JustPack, frame DS.
   </Card>
-  <Card title="API" icon="square-terminal" href="/api">
-    Rust, Python, JavaScript e altri.
-  </Card>
-  <Card title="Interni" icon="sitemap" href="/internals">
-    Moduli, compressione, sicurezza, test.
+  <Card title="Extension API" icon="puzzle-piece" href="/it/extensions/overview">
+    Il punto di innesto per parser e tipi.
   </Card>
 </Columns>
 

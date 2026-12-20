@@ -1,0 +1,61 @@
+---
+title: "Test"
+description: "La suite Rust e i controlli golden tra linguaggi."
+icon: "vial"
+---
+
+## Struttura dei test
+
+| File | Copertura |
+| --- | --- |
+| `tests/spec.rs` | Specifica completa: tipi, direttive, normalizzazione, limiti |
+| `tests/flashjson.rs` | Unità, etichette, ancore, patch, `.jsonbin` |
+| `tests/gen.rs` | Generatori, casualità, cache di `@binparse` |
+| `tests/cross.rs` | Generazione dei file golden |
+| `tests/soak.rs` | Cicli su JSON generato |
+| `tests/ext.rs` | Extension API |
+| `src/*/tests` | Test unitari per modulo |
+
+```bash
+cargo test
+```
+
+## File golden
+
+`tests/cross.rs` scrive quattro file `.jsonbin` in `target/`.
+
+| File | Compressione |
+| --- | --- |
+| `golden.jsonbin` | Nessuna |
+| `golden.zstd.jsonbin` | zstd |
+| `golden.lz4.jsonbin` | LZ4 |
+| `golden.deflate.jsonbin` | deflate |
+
+Ogni test di linguaggio li legge e conferma che i valori coincidano con l'output Rust.
+
+```bash
+cargo test --test cross
+python libs/python/test_flashjson.py
+node libs/javascript/test.js
+go test ./libs/go
+dotnet run --project libs/csharp
+```
+
+## Conformità ai riferimenti
+
+- **RFC 8785 (JCS)**: vettori dell'appendice B verificati da `canonical_jcs_numbers`.
+- **RFC 6901 (JSON Pointer)**: `overflow_assert_depth_pointer` in `tests/spec.rs`.
+- **CRC-16/CCITT-FALSE e CRC-32C**: `ds::tests::frame_roundtrip_and_crc`.
+- **Reed-Solomon**: 16 byte di errore vengono corretti, 17 falliscono.
+
+## Casualità
+
+Il blocco ChaCha20 con chiave e nonce nulli è confrontato con il valore noto in `rng::tests::chacha20_zero_block`.
+
+## Aggiungere un tipo o una direttiva
+
+1. Aggiungi il profilo in `classify` in `src/check.rs`.
+2. Aggiungi la valutazione in `apply_name`.
+3. Aggiungi un caso che passa e uno che fallisce in `tests/spec.rs`.
+
+Quando il layout di `.jsonbin` cambia, rigenera i file golden e aggiorna ogni test di linguaggio. Conserva i file golden esistenti; aggiungine di nuovi così il vecchio formato resta una base di compatibilità.

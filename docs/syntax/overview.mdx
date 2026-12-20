@@ -1,0 +1,81 @@
+---
+title: "構文の全体像"
+description: "読み取りの順序、素の JSON との差、出力の 2 系統。"
+icon: "code"
+---
+
+FlashJson のテキストは、宣言（`@...`）を先頭に置き、そのあとに値が続きます。宣言がない場合は通常の JSON として読まれます。
+
+```text
+@strict
+@profile.core
+{"a": 1 as int32}
+```
+
+## 読み取りの順序
+
+1. 先頭の宣言を読み、設定を組み立てる。
+2. 宣言のない部分を値として読む。
+3. 型注釈と修飾子を評価する。
+4. 参照（アンカー）とパッチを適用する。
+
+## 素の JSON との関係
+
+| 項目 | 宣言なし | 変える宣言 |
+| --- | --- | --- |
+| コメント | 不可 | `@allow_comments` |
+| 末尾カンマ | 不可 | `@trailing_comma.true` |
+| 数値区切り `1_000` | 可 | `@compat.json` で禁止 |
+| 16 進・2 進・8 進 | 可 | `@compat.json` で禁止 |
+| 単一引用符 | 不可 | `@allow_single_quotes` |
+| 生文字列 `r"..."` | 可 | `@compat.json` で禁止 |
+| 複数行文字列 | 可 | `@compat.json` で禁止 |
+| 引用符なしキー | 不可 | `@allow_unquoted_keys` |
+| `NaN` / `Infinity` | 不可 | `@allow_nan` / `@allow_inf` |
+| 重複キー | エラー | `@duplicate_keys.overwrite` |
+| 先頭の BOM | 拒否 | `@encoding.utf8-strict.bom.deleteuse` |
+
+## 出力の 2 系統
+
+- `to_json` — できるだけ素の JSON に戻す。単位や修飾子は落ちる。
+- `to_flashjson` — FlashJson の表現を保つ。`immutable` などの修飾子も残る。
+
+```rust
+let doc = flashjson::from_str("@no-as-any\n3000ms")?;
+assert_eq!(doc.to_json()?, "3000ms");
+assert_eq!(doc.to_flashjson()?, "3000ms");
+```
+
+## 正規化
+
+`@canonical.jcs` を付けると RFC 8785（JCS）でキーを並べ、数値を最短表現にします。これは Sec プロファイル専用です。
+
+```text
+@profile.sec
+@canonical.jcs
+{"b": 1, "a": 2}
+```
+
+## 宣言の書式
+
+宣言は `@名前`、`@名前.値`、`@名前.値.値` の形を取ります。真偽値は `.true` / `.false` を省略すると `true` として扱われるものがあります（`@allow_comments` など）。
+
+```text
+@allow_comments
+@allow_comments.false
+@max_depth.128
+@compress.zstd
+```
+
+## 複数ファイル
+
+`@import` で別ファイルを取り込めます。`base_dir` を基準に解決します。
+
+```text
+@import "common.json"
+{"own": 1}
+```
+
+<Warning>
+`@import` と `@allow_env` は外部入力を読むときに危険です。どちらも既定で無効です。
+</Warning>

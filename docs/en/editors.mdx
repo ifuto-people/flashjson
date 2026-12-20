@@ -1,0 +1,41 @@
+---
+title: "Editors"
+description: "What the VS Code extension does and how to install it."
+icon: "window-maximize"
+---
+
+A VS Code extension handles `.json` and `.jsonbin`. The source lives in `editors/vscode/`.
+
+## Features
+
+| Feature | Detail |
+| --- | --- |
+| Highlighting | Comments, directives, generators, tagged strings, units, anchors, `as` |
+| Diagnostics | Parses while you type and reports errors inline |
+| Formatting | `FlashJson: Format document` rewrites as JSON |
+| `.jsonbin` decoding | Opening one shows the decoded value in a preview |
+| Command | `FlashJson: Open .jsonbin as text` |
+
+## Install
+
+From the packaged VSIX.
+
+```bash
+code --install-extension editors/vscode/flashjson-1.0.1.vsix
+```
+
+The command palette entry "Extensions: Install from VSIX" does the same.
+
+## How it works
+
+The extension vendors a copy of `libs/javascript/flashjson.js` under `vendor/` so it works outside the repository.
+
+## Limits
+
+- It does not check type annotations, because the JavaScript build has no type evaluation.
+- It does not write `.jsonbin`; reading only.
+- It is not on the Marketplace. Only the VSIX is distributed.
+
+## Other editors
+
+The TextMate grammar at `editors/vscode/syntaxes/flashjson.tmLanguage.json` works in other editors, including Sublime Text, Atom-derived editors, and Neovim through `nvim-treesitter`.

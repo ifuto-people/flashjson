@@ -1,0 +1,59 @@
+---
+title: "Python API"
+description: "flashjson 모듈의 함수와 제약."
+icon: "python"
+---
+
+```python
+import flashjson
+```
+
+## 함수
+
+| 함수 | 내용 |
+| --- | --- |
+| `parse(text)` | JSON / FlashJson 텍스트 읽기 |
+| `to_json(value)` | JSON 문자열로 |
+| `encode_jsonbin(value, compression=0)` | `.jsonbin` 생성 |
+| `decode_jsonbin(buf)` | `.jsonbin` 읽기 |
+| `encode_justpack(value)` | JustPack만 기록 |
+| `decode_justpack(buf)` | JustPack 읽기 |
+
+## 사용
+
+```python
+value = flashjson.parse('{"a": 1}')
+text = flashjson.to_json(value)
+blob = flashjson.encode_jsonbin(value, 0)
+value = flashjson.decode_jsonbin(blob)
+```
+
+## 압축 ID
+
+`encode_jsonbin`의 두 번째 인수는 `0` 무압축, `1` zstd, `2` LZ4, `3` deflate입니다.
+
+```python
+for cid in (0, 1, 2, 3):
+    packed = flashjson.encode_jsonbin({"k": "v"}, cid)
+    assert flashjson.decode_jsonbin(packed)["k"] == "v"
+```
+
+## 받아들이는 입력
+
+- 일반 JSON
+- 줄 주석과 블록 주석
+- 일부 태그 문자열(`sha256`, `semver`, `email`, `ipv4`, `ipv6`, `color`, `ulid`, `dur`, `hex`, `b64`, `re`, `d`, `t`, `u`)
+
+## 제약
+
+- 타입 주석(`as int32`)과 단위는 평가하지 않습니다. 값만 꺼냅니다.
+- `@strict` 같은 선언은 건너뜁니다.
+- Python 3.10 이상입니다.
+
+## 테스트
+
+```bash
+python libs/python/test_flashjson.py
+```
+
+`target/golden*.jsonbin`을 읽어 Rust 구현과 같은 값인지 확인합니다.

@@ -1,0 +1,172 @@
+---
+title: "타입"
+description: "타입 주석, 프로파일, 정수, 문자열, 구조, 제약, 도메인 타입."
+icon: "shapes"
+---
+
+타입은 `값 as 타입`으로 붙입니다. `@strict`가 있으면 모든 값에 필요합니다.
+
+```text
+@strict
+{"id": 1 as int32, "name": "x" as str}
+```
+
+## 프로파일
+
+타입은 네 단계로 나뉩니다. `@profile.core`에서는 기본 타입만 쓸 수 있습니다.
+
+| 프로파일 | 내용 |
+| --- | --- |
+| `core` | `int8`~`int128`, 부동소수, `bool`, `str`, 배열, `map`, `range` |
+| `full` | 위에 통화, 지리, 시각, 색, 식별자 추가 |
+| `sec` | `secret`, `tainted`, `encrypted`, `signed` |
+| `ml` | `matrix`, `tensor`, `bf16`, `complex`, `quaternion`, `dual` |
+
+프로파일 밖 타입을 쓰면 오류입니다.
+
+## 정수
+
+```text
+int8 int16 int32 int64 int128
+uint8 uint16 uint32 uint64 uint128
+i8 i16 i32 i64 i128
+u8 u16 u32 u64 u128
+```
+
+## 소수
+
+```text
+f16 f32 f64 f128
+bf16
+decimal<P>        // P자리 10진
+```
+
+## 불리언과 특수
+
+```text
+bool tristate null void never any unknown option<T>
+```
+
+`tristate`는 `true`, `false`, `null`을 받습니다. `never`는 값을 가질 수 없습니다.
+
+## 문자열
+
+```text
+str string nonempty_string char ascii_char grapheme ascii cstring
+printable_string ia5_string numeric_string regex
+semver calver slug oid
+json_pointer json_path
+bcp47 iso3166_1 iso4217 e164 iban isbn issn
+hex base64 base64url base32 base58 bcd
+sha256 sha512 blake3
+uuid uuid_v4 uuid_v6 uuid_v7 ulid nanoid ksuid objectid pg_lsn
+ipv4 ipv6 ip cidr inet mac_addr mac_addr8
+url uri urn domain email jwt mime
+unix_path win_path filepath
+date time time32 time64 rfc3339 rfc3339_nano datetime
+duration interval_ym interval_ds iso8601_interval iso8601_repeat
+timezone cron geohash wkt color_hex rational
+```
+
+## 구조
+
+```text
+array<T> fixed_array<T, N> set<T> tuple<A, B>
+map<K, V> ordered_map<K, V> dict_encoded<K, V>
+object bytes byte
+bitint<N> ubitint<N> bitfield<N> flags<N>
+fixed<N> result<T, E> union<A, B>
+json_patch brand<T, "name"> byte_len<N>
+```
+
+## 제약
+
+제약은 `and`로 잇습니다.
+
+```text
+@strict
+25 as int32 and range<0, 120>
+```
+
+| 타입 | 내용 |
+| --- | --- |
+| `range<lo, hi>` | 범위 |
+| `len<n>` | 길이 |
+| `enum<A, B>` | 열거 |
+| `const<값>` | 고정값 |
+| `match<정규식>` | 정규식 일치 |
+| `starts_with<s>` / `ends_with` / `contains` | 전후·부분 일치 |
+| `multiple_of<n>` | 배수 |
+| `positive` / `negative` / `non_negative` | 부호 |
+| `finite` / `even` / `odd` | 유한·홀짝 |
+| `unique` / `sorted` / `contains_elem` | 배열 검사 |
+
+## 수치 도메인
+
+```text
+port timestamp_s timestamp_ms timestamp_us timestamp_ns
+lat lon probability logprob basis_points angle_rad angle_deg
+money currency nf4 int2 ternary
+```
+
+## 지리와 도형
+
+```text
+geopoint geojson_point geojson_polygon geojson_feature
+```
+
+## 색
+
+```text
+color_rgb color_rgba color_hsl color_oklch color_srgb color_linear
+```
+
+## 식별자와 코드
+
+```text
+isin lei bic_swift dicom_uid snowflake_id minkey maxkey
+ed25519_pubkey ed25519_sig merkle_root trace_id span_id
+smpte_timecode rational_fps
+```
+
+## 시각과 계측
+
+```text
+hlc_timestamp vector_clock g_counter pn_counter lww_register
+interval measurement bio_signal unit_vec3
+```
+
+## 바이너리
+
+```text
+bytes byte roaring_bitmap bit_vec sparse_csr
+```
+
+## 머신러닝
+
+```text
+matrix tensor sparse_coo complex complex64 complex128
+quaternion dual embedding<N>
+```
+
+## 보안
+
+```text
+secret tainted encrypted signed
+```
+
+`secret`과 `tainted`는 값에 표시를 남깁니다. `encrypted`와 `signed`는 취급 방식을 나타내는 타입이며 복호나 검증은 하지 않습니다.
+
+## 타입 별칭
+
+```text
+@type.Port = int32 and range<1, 65535>
+@strict
+8080 as Port
+```
+
+`@deltype.Port`로 삭제합니다.
+
+## 모르는 타입
+
+등록되지 않은 타입 이름은 "unknown type" 오류가 됩니다. 애드온으로 추가할 수 있습니다. [Extension API](/ko/extensions/overview)를 보십시오.

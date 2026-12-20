@@ -1,0 +1,105 @@
+---
+title: "Extension API"
+description: "애드온으로 파서, 타입, 시리얼라이저를 추가합니다."
+icon: "puzzle-piece"
+---
+
+Extension API는 `flashjson::ext`에 있습니다. 애드온은 trait 하나를 구현하고 `install`로 등록합니다.
+
+```rust
+use flashjson::ext::{install, Addon, Manifest, Registrar};
+
+struct MyAddon;
+
+impl Addon for MyAddon {
+    fn manifest(&self) -> Manifest {
+        Manifest {
+            id: "acme.json".into(),
+            version: "1.0.0".into(),
+            depends: vec![],
+        }
+    }
+
+    fn register(&self, api: &mut Registrar) {
+        // 여기서 슬롯을 등록합니다
+    }
+}
+
+install(MyAddon)?;
+```
+
+## 슬롯
+
+| 슬롯 | 등록 메서드 | 역할 |
+| --- | --- | --- |
+| Parser | `parser` / `parser_fn` | 입력을 보고 독자 형식으로 읽기 |
+| Formatter | `formatter(name, f)` | 출력을 교체 |
+| Validator | `validator(f)` | 파싱 후 트리 전체 검사 |
+| Query | `query(name, f)` | 검색·추출 |
+| Converter | `converter(name, f)` | 다른 형식으로 변환 |
+| Serializer | `serializer(name, f)` | 독자 바이너리 입출력 |
+| Optimizer | `optimizer(f)` | 파싱 후 재작성 |
+| Middleware | `middleware(f)` | 읽기·쓰기 전후 처리 |
+| Custom Type | `custom_type(name, f)` | `as name` 평가 |
+| Error Handler | `error_handler(f)` | 오류 재작성 |
+
+## 호출 함수
+
+| 함수 | 내용 |
+| --- | --- |
+| `ext::query(&node, lang, expr)` | 쿼리 |
+| `ext::convert(&node, format)` | 변환 |
+| `ext::serialize(name, &node)` | 직렬화 |
+| `ext::deserialize(name, &bytes)` | 역직렬화 |
+| `ext::custom(type_id, node)` | 독자 타입 값 생성 |
+| `ext::custom_id(&node)` / `custom_data(&node)` | 독자 타입 꺼내기 |
+| `ext::installed()` | 등록된 애드온 목록 |
+| `ext::uninstall(id)` | 해제 |
+| `ext::license()` / `api_version()` | 라이선스와 API 판 |
+
+## 이름 규칙
+
+`formatter`, `query`, `converter`, `serializer`의 이름 앞에는 애드온 ID가 자동으로 붙습니다.
+
+```rust
+// id가 "acme.json"인 애드온이
+api.serializer("blob", f);
+
+// 호출할 때
+flashjson::ext::serialize("acme.json.blob", &node)?;
+```
+
+이름에 점이 있으면 자기 ID로 시작하지 않을 경우 등록되지 않습니다.
+
+## 독자 타입
+
+`custom_type`으로 등록한 이름은 `as` 타입으로 쓸 수 있습니다.
+
+```text
+@strict
+"tag:1" as tagid
+```
+
+평가는 `TypeFn::check`로 옵니다. `Node`를 검사하고 맞지 않으면 오류를 돌려줍니다.
+
+값을 만들 때는 `custom`을 씁니다.
+
+```rust
+let node = flashjson::ext::custom("acme.json.tagid", value)?;
+```
+
+`{"$fj.type": "...", "$fj.data": ...}` 형태가 됩니다. `custom_id`와 `custom_data`로 꺼냅니다.
+
+## 의존
+
+`Manifest::depends`에 ID를 나열하면 그 애드온이 먼저 등록되어야 합니다.
+
+```rust
+Manifest {
+    id: "acme.extra".into(),
+    version: "1.0.0".into(),
+    depends: vec!["acme.json".into()],
+}
+```
+
+의존 대상이 없으면 `install`이 실패합니다. 의존받는 쪽을 `uninstall`하려 해도 실패합니다.

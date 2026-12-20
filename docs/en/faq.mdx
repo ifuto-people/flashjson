@@ -1,0 +1,49 @@
+---
+title: "FAQ"
+description: "Common questions."
+icon: "circle-question"
+---
+
+## Can I use it as plain JSON?
+
+Yes. With no directives it reads as ordinary JSON. Comments and trailing commas are off by default, so the accepted surface stays inside plain JSON.
+
+## Why only `.json` and `.jsonbin`?
+
+Every extra extension means more editor and CI configuration. FlashJson content stored in `.json` still parses with existing JSON tools wherever it is valid JSON, which keeps collisions low.
+
+## Do types work in Python or JavaScript?
+
+No. Type annotations are skipped and only the value is returned. Use the Rust build when you need type checking.
+
+## What makes `.jsonbin` fast?
+
+No text re-parsing. Key names pack into six bits per character, and runs of integers use delta encoding. Compression is chosen among zstd, LZ4, and deflate.
+
+## What does `@binparse` do?
+
+It lowers the document to a binary representation on load, so later accesses are faster. It pays off when most work is pointer lookups.
+
+## Is it suitable for security work?
+
+`@profile.sec` rejects keys that lead to prototype pollution, bidirectional controls, and lone surrogates. `@canonical.jcs` gives you RFC 8785 canonicalization. It is not cryptography; sign and hash separately.
+
+## Can I modify the core?
+
+No. The FlashJson License 1.0 forbids it. If the Extension API is missing something, open an issue.
+
+## Can I distribute an addon?
+
+Yes. Addons are your work. Register them with `install` and put a version in the `Manifest`.
+
+## Numbers come back rounded
+
+Values become doubles when written to `.jsonbin`, converted with `as f64`, or canonicalized with JCS. As text, integers stay arbitrary precision and decimals stay decimal.
+
+## Duplicate keys fail
+
+The default is `@duplicate_keys.deny`. Switch to `@duplicate_keys.overwrite` or `@duplicate_keys.firstkey`.
+
+## How do I read environment variables?
+
+Add `@allow_env`. Do not enable it for untrusted input.

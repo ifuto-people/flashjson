@@ -1,0 +1,62 @@
+---
+title: "Avvio rapido"
+description: "Installa, leggi, codifica e rileggi."
+icon: "play"
+---
+
+<Steps>
+  <Step title="Installa">
+    ```bash
+    cargo add flashjson
+    pip install flashjson
+    npm install flashjson
+    ```
+  </Step>
+  <Step title="Leggi">
+    ```rust
+    let doc = flashjson::from_str("{\"a\":1}")?;
+    let text = flashjson::to_json(&doc)?;
+    ```
+  </Step>
+  <Step title="Codifica">
+    ```rust
+    let bin = flashjson::to_jsonbin(&doc)?;
+    let back = flashjson::parse_bytes(&bin, &flashjson::ParseOptions::default())?;
+    ```
+  </Step>
+  <Step title="Aggiungi un tipo">
+    Solo la build Rust valuta le annotazioni di tipo.
+
+    ```text
+    @strict
+    {"timeout": 3000ms, "ratio": 0.4 as probability}
+    ```
+  </Step>
+</Steps>
+
+## Leggere un file
+
+Ci sono esattamente due estensioni. `parse_file` esamina i byte e sceglie il lettore giusto.
+
+```rust
+let doc = flashjson::parse_file("data.jsonbin")?;
+```
+
+## Combinazioni comuni
+
+```rust
+// Modalità stretta
+let doc = flashjson::from_str("@strict\n{\"id\": 1 as int32}")?;
+
+// Output canonico
+let doc = flashjson::from_str("@profile.sec\n@canonical.jcs\n{\"b\":1,\"a\":2}")?;
+assert_eq!(doc.to_json()?, "{\"a\":2,\"b\":1}");
+
+// Fissa zstd
+let bin = flashjson::to_jsonbin_with(&doc, 1)?;
+assert_eq!(bin[6], 1);
+```
+
+<Warning>
+`.flashjson` e `.json9` non sono riconosciuti. Salva il file come `.json`, oppure usa `.jsonbin`.
+</Warning>

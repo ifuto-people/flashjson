@@ -1,0 +1,62 @@
+---
+title: "빠른 시작"
+description: "설치하고, 읽고, 바이너리로 만들고, 되돌립니다."
+icon: "play"
+---
+
+<Steps>
+  <Step title="설치">
+    ```bash
+    cargo add flashjson
+    pip install flashjson
+    npm install flashjson
+    ```
+  </Step>
+  <Step title="읽기">
+    ```rust
+    let doc = flashjson::from_str("{\"a\":1}")?;
+    let text = flashjson::to_json(&doc)?;
+    ```
+  </Step>
+  <Step title="바이너리로">
+    ```rust
+    let bin = flashjson::to_jsonbin(&doc)?;
+    let back = flashjson::parse_bytes(&bin, &flashjson::ParseOptions::default())?;
+    ```
+  </Step>
+  <Step title="타입 쓰기">
+    타입 주석은 Rust 구현만 평가합니다.
+
+    ```text
+    @strict
+    {"timeout": 3000ms, "ratio": 0.4 as probability}
+    ```
+  </Step>
+</Steps>
+
+## 파일 읽기
+
+확장자는 `.json`과 `.jsonbin` 두 가지뿐입니다. `parse_file`은 내용을 보고 자동으로 고릅니다.
+
+```rust
+let doc = flashjson::parse_file("data.jsonbin")?;
+```
+
+## 자주 쓰는 조합
+
+```rust
+// 엄격하게 읽기
+let doc = flashjson::from_str("@strict\n{\"id\": 1 as int32}")?;
+
+// 정규화해서 출력
+let doc = flashjson::from_str("@profile.sec\n@canonical.jcs\n{\"b\":1,\"a\":2}")?;
+assert_eq!(doc.to_json()?, "{\"a\":2,\"b\":1}");
+
+// zstd로 고정
+let bin = flashjson::to_jsonbin_with(&doc, 1)?;
+assert_eq!(bin[6], 1);
+```
+
+<Warning>
+`.flashjson`이나 `.json9` 같은 별칭 확장자는 다루지 않습니다. `.json`으로 두거나 `.jsonbin`을 쓰십시오.
+</Warning>

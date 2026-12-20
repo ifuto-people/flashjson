@@ -1,0 +1,81 @@
+---
+title: "Panoramica della sintassi"
+description: "Ordine di lettura, differenze dal JSON normale e le due uscite."
+icon: "code"
+---
+
+Un documento FlashJson inizia con direttive (`@...`), seguite da un valore. Senza direttive viene letto come JSON normale.
+
+```text
+@strict
+@profile.core
+{"a": 1 as int32}
+```
+
+## Ordine di lettura
+
+1. Le direttive in testa costruiscono la configurazione.
+2. Il resto viene letto come valore.
+3. Si valutano annotazioni di tipo e modificatori.
+4. Si applicano ancore e patch.
+
+## Differenze dal JSON normale
+
+| Elemento | Predefinito | Direttiva |
+| --- | --- | --- |
+| Commenti | Rifiutati | `@allow_comments` |
+| Virgola finale | Rifiutata | `@trailing_comma.true` |
+| Separatore `1_000` | Ammesso | `@compat.json` lo vieta |
+| Esadecimale, binario, ottale | Ammessi | `@compat.json` li vieta |
+| Virgolette singole | Rifiutate | `@allow_single_quotes` |
+| Stringhe grezze `r"..."` | Ammesse | `@compat.json` le vieta |
+| Stringhe multiriga | Ammesse | `@compat.json` le vieta |
+| Chiavi senza virgolette | Rifiutate | `@allow_unquoted_keys` |
+| `NaN` / `Infinity` | Rifiutati | `@allow_nan` / `@allow_inf` |
+| Chiavi duplicate | Errore | `@duplicate_keys.overwrite` |
+| BOM iniziale | Rifiutato | `@encoding.utf8-strict.bom.deleteuse` |
+
+## Le due uscite
+
+- `to_json` restituisce JSON normale. Unità e modificatori vengono persi.
+- `to_flashjson` conserva la rappresentazione FlashJson, compresi modificatori come `immutable`.
+
+```rust
+let doc = flashjson::from_str("@no-as-any\n3000ms")?;
+assert_eq!(doc.to_json()?, "3000ms");
+assert_eq!(doc.to_flashjson()?, "3000ms");
+```
+
+## Normalizzazione
+
+`@canonical.jcs` ordina le chiavi e accorcia i numeri secondo RFC 8785. È disponibile solo nel profilo Sec.
+
+```text
+@profile.sec
+@canonical.jcs
+{"b": 1, "a": 2}
+```
+
+## Forma delle direttive
+
+Le direttive hanno la forma `@nome`, `@nome.valore` o `@nome.valore.valore`. Alcune direttive booleane accettano la forma nuda e la trattano come `true`.
+
+```text
+@allow_comments
+@allow_comments.false
+@max_depth.128
+@compress.zstd
+```
+
+## Più file
+
+`@import` include un altro file, risolto rispetto a `base_dir`.
+
+```text
+@import "common.json"
+{"own": 1}
+```
+
+<Warning>
+`@import` e `@allow_env` sono pericolosi con input non fidato. Entrambi sono disattivati per impostazione predefinita.
+</Warning>

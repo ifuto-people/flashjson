@@ -1,0 +1,61 @@
+---
+title: "圧縮"
+description: "zstd、LZ4、deflate の実装と選び方。"
+icon: "file-zipper"
+---
+
+`.jsonbin` のペイロードは 3 方式のどれかで圧縮されます。いずれも外部クレートを使わず、コア内に実装があります。
+
+## 圧縮 ID
+
+| ID | 方式 | 実装 |
+| --- | --- | --- |
+| `0` | 無圧縮 | そのまま |
+| `1` | zstd | raw block のみ |
+| `2` | LZ4 | block 形式 |
+| `3` | deflate | raw deflate |
+
+## 自動選択
+
+既定は `@compress.auto` です。LZ4、deflate、zstd の順に試し、いちばん短くなったものを採用します。
+
+```rust
+let packed = flashjson::to_jsonbin(&doc)?;
+```
+
+小さいデータでは LZ4 が勝ち、大きいデータでは zstd が勝つ傾向があります。どれも元より短くならない場合は ID `0` のままです。
+
+## 固定する
+
+```rust
+let packed = flashjson::to_jsonbin_with(&doc, 1)?; // zstd 固定
+```
+
+宣言でも指定できます。
+
+```text
+@compress.lz4
+{"a":1}
+```
+
+## zstd
+
+`0x28B5 0x2AFD` のマジック、フレームヘッダ、raw block の並びという zstd のフレーム形式に従います。辞書は使いません。ブロックは 128KiB までです。
+
+## LZ4
+
+4 バイトのトークン（リテラル長 4bit + マッチ長 4bit）と、2 バイトのオフセットで表す LZ4 block 形式です。最終リテラルで終わる規則も守ります。
+
+## deflate
+
+RFC 1951 の raw deflate です。固定ハフマンと動的ハフマンの両方を読み、書き出しは固定ハフマンです。zlib ヘッダ（RFC 1950）は付けません。
+
+## 復号の制約
+
+- 展開後の長さはヘッダの値と一致しなければなりません。`id == 0` のときは特に厳密に検査します。
+- 展開長の上限は 64MiB です。
+- 壊れたストリームは `ErrorKind::Binary` で失敗します。部分的に復元して返すことはありません。
+
+## 他の言語実装
+
+Python と JavaScript は 3 方式すべてを読み書きできます。Go、C、C++、C#、Java、PHP、Swift は読み取りのみです。golden ファイル（`target/golden.zstd.jsonbin` など）を各言語のテストが読むことで、実装間の一致を確認しています。

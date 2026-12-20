@@ -1,0 +1,103 @@
+---
+title: "Ancore e patch"
+description: "Riuso dei valori, ambiente, patch e asserzioni."
+icon: "link"
+---
+
+## Ancore
+
+`&nome` definisce un valore e `*nome` lo referenzia.
+
+```text
+@no-as-any
+{
+  "base": &cpu { "mem": 16 },
+  "gpu": { ...*cpu, "gpus": 4 }
+}
+```
+
+`...*cpu` espande un oggetto. In caso di collisione vince il valore successivo.
+
+Un ciclo è un errore. Profondità e numero di espansioni sono limitati da `@max_anchor_depth` e `@max_alias_expansions`.
+
+## Ambiente
+
+`$env("NAME")` legge una variabile d'ambiente. È disattivato per impostazione predefinita e richiede `@allow_env`.
+
+```text
+@allow_env.true
+{"port": $env("PORT", 8080)}
+```
+
+Il secondo argomento è il valore predefinito. Nell'abbassamento a binario si usa il predefinito se presente, altrimenti `null`.
+
+## Patch
+
+`@diff` abilita un blocco `patch`.
+
+```text
+@diff
+@no-as-any
+{"timeout": 1, "tags": ["a"]}
+patch {
+  set "timeout" = 5;
+  del "old";
+  append "tags" = "prod";
+}
+```
+
+| Operazione | Significato |
+| --- | --- |
+| `set <ptr> = valore` | Sostituisce |
+| `del <ptr>` | Rimuove |
+| `append <ptr> = valore` | Aggiunge a un array |
+
+I puntatori sono JSON Pointer. `move`, `copy` e `test` non sono implementati.
+
+## Asserzioni
+
+`@assert(espressione)` dentro un contenitore verifica una condizione in quel punto.
+
+```text
+@no-as-any
+{
+@assert(1 + 1 == 2)
+"a": 1
+}
+```
+
+Una condizione falsa fallisce con `ErrorKind::Assert`.
+
+## Modificatori
+
+I modificatori seguono un valore, separati da virgole.
+
+```text
+[14 as int8, immutable, 20 as int8]
+```
+
+| Modificatore | Effetto |
+| --- | --- |
+| `immutable` | Marca immutabile (richiede `@can_immutable`) |
+| `logmask` | Mascherа tutto il valore (Sec) |
+| `logmask.partial<N>` | Conserva gli ultimi N caratteri (Sec) |
+| `logmask.hash` | Sostituisce con un hash (Sec) |
+| `debrc.immutable` / `debrc.logmask` | Toglie un'impostazione collettiva |
+| `trim` | Rimuove spazi |
+| `to_lower` / `to_upper` | Cambia maiuscole |
+| `deprecated("motivo")` | Marca deprecato |
+| `default(valore)` | Valore predefinito |
+
+Senza `@can_immutable`, `immutable` è un errore. L'immutabilità è opt-in perché chi si aspetta di riscrivere non resti sorpreso.
+
+## Commenti di documentazione
+
+Una riga `///` diventa il commento del valore seguente.
+
+```text
+@no-as-any
+/// timeout in milliseconds
+{"ms": 1}
+```
+
+Si legge da `node.doc`.

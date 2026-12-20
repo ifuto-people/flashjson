@@ -1,0 +1,145 @@
+---
+title: "Frame DS"
+description: "ASM, intestazione, CRC, TMR, interleaving e Reed-Solomon."
+icon: "layer-group"
+---
+
+`ds_encode` e `ds_decode` trasportano frammenti `.jsonbin`. La disposizione segue le idee della telemetria CCSDS.
+
+```rust
+let frame = flashjson::ds_encode(3, b"abc", true)?;
+let (seq, payload) = flashjson::ds_decode(&frame)?;
+```
+
+## Disposizione
+
+```text
++--------+------------------+------------------+--------+
+|  ASM   |      header      |       body       |  FECF  |
+| 4 byte |      16 byte     | variabile        | 4 byte |
++--------+------------------+------------------+--------+
+```
+
+Con TMR attivo l'intestazione si ripete tre volte.
+
+```text
+ASM | header | header | header | body | FECF
+```
+
+## ASM
+
+Il marcatore di sincronia è di quattro byte.
+
+```text
+1A CF FC 1D
+```
+
+Il ricevente cerca una corrispondenza esatta, poi riprova tollerando fino a tre bit errati (`hamming <= 3`), così un'intestazione danneggiata nei primi bit si sincronizza comunque.
+
+## Intestazione
+
+Sedici byte.
+
+| offset | size | Contenuto |
+| --- | --- | --- |
+| 0 | 4 | ASM |
+| 4 | 1 | Versione (`0x01`) |
+| 5 | 1 | Flag |
+| 6 | 2 | Numero di sequenza (u16, little endian) |
+| 8 | 2 | Lunghezza della carica (u16, little endian) |
+| 10 | 2 | 16 bit bassi dell'hash di schema |
+| 12 | 2 | Riservato (0) |
+| 14 | 2 | HeaderCRC (u16, little endian) |
+
+### Flag
+
+| bit | Nome | Significato |
+| --- | --- | --- |
+| 0 | `FECF` | È presente un CRC32C finale |
+| 1 | `RS` | Codificato Reed-Solomon |
+| 5 | `ILV` | Interleaved |
+| 6 | `TMR` | Intestazione triplicata |
+
+### Hash di schema
+
+I primi quattro byte dello SHA-256 della carica si leggono come u32 e i 16 bit bassi finiscono nell'intestazione.
+
+```rust
+let h = flashjson::sha256(payload);
+let tag = u32::from_le_bytes([h[0], h[1], h[2], h[3]]) as u16;
+```
+
+Il ricevente lo ricalcola dalla carica decodificata e confronta, il che scopre presto uno schema sbagliato.
+
+## HeaderCRC
+
+CRC-16/CCITT-FALSE sui primi 14 byte dell'intestazione, ASM compreso. Valore iniziale `0xFFFF`, polinomio `0x1021`, nessuna riflessione, nessun XOR finale.
+
+```rust
+let crc = flashjson::ds_crc16(&header[..14]);
+```
+
+## FECF
+
+CRC-32C (Castagnoli) su tutto il frame tranne il FECF. Valore iniziale `0xFFFFFFFF`, polinomio `0x1EDC6F41` riflesso in `0x82F63B78`, XOR finale.
+
+```rust
+let fecf = flashjson::ds_crc32c(&frame_without_fecf);
+```
+
+Con RS, il FECF si verifica anche sul frame ricodificato. Una delle due corrispondenze basta.
+
+## TMR
+
+L'intestazione è scritta tre volte e il ricevente vota byte per byte.
+
+```text
+voted[i] = a[i] if a[i] == b[i] or a[i] == c[i] else b[i]
+```
+
+Il risultato è accettato come TMR solo se inizia con l'ASM e l'HeaderCRC è valido. Una copia danneggiata si recupera.
+
+## Interleaving
+
+La profondità 4 riordina i byte per distribuire gli errori a raffica.
+
+```text
+ingresso: d0 d1 d2 d3 d4 d5 d6 d7
+uscita:   d0 d4 d1 d5 d2 d6 d3 d7
+```
+
+L'implementazione scrive una matrice per righe e la legge per colonne. Una lunghezza non multipla di quattro viene riempita con zeri e tagliata in decodifica.
+
+## Reed-Solomon
+
+RS(255, 223): 223 byte di dati e 32 di parità per blocco.
+
+- Campo: GF(2^8), polinomio primitivo `0x187` (x^8 + x^7 + x^2 + x + 1)
+- Radici del generatore: da α^112 a α^143
+- Capacità di correzione: 16 byte
+
+```text
+payload 223 byte -> 255 byte
+payload 446 byte -> due blocchi da 223+32
+```
+
+Le cariche più lunghe di 223 byte vengono divise e ogni blocco è codificato in modo indipendente. La decodifica calcola prima i sindromi; se sono tutte zero restituisce l'ingresso. Altrimenti Berlekamp-Massey trova il locatore, Chien search le posizioni e Forney i valori.
+
+Più di 16 errori lasciano sindromi non nulle e restituiscono un errore. I dati corrotti non vengono mai restituiti in silenzio.
+
+## Passi di decodifica
+
+1. Trova l'ASM (fino a tre bit errati).
+2. Leggi i flag. Con TMR vota sulle tre intestazioni.
+3. Valida l'HeaderCRC.
+4. Ricava la lunghezza del corpo. RS usa unità `223+32`; ILV arrotonda a un multiplo di quattro.
+5. Annulla l'interleaving.
+6. Decodifica Reed-Solomon.
+7. Valida il FECF.
+8. Restituisci la carica.
+
+## Limiti
+
+- Le cariche sono limitate a 4096 byte; oltre si ottiene `ErrorKind::Limit`.
+- Il numero di sequenza è u16. Il riavvolgimento è compito del chiamante.
+- Questo frame non è il layout interno di `.jsonbin`. È il contenitore esterno per inviare frammenti.

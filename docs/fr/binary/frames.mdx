@@ -1,0 +1,145 @@
+---
+title: "Trames DS"
+description: "ASM, en-tête, CRC, TMR, entrelacement et Reed-Solomon."
+icon: "layer-group"
+---
+
+`ds_encode` et `ds_decode` transportent des fragments `.jsonbin`. La disposition suit les idées de la télémesure CCSDS.
+
+```rust
+let frame = flashjson::ds_encode(3, b"abc", true)?;
+let (seq, payload) = flashjson::ds_decode(&frame)?;
+```
+
+## Disposition
+
+```text
++--------+------------------+------------------+--------+
+|  ASM   |      header      |       body       |  FECF  |
+| 4 octets |   16 octets    | variable         | 4 octets |
++--------+------------------+------------------+--------+
+```
+
+Avec TMR, l'en-tête est répété trois fois.
+
+```text
+ASM | header | header | header | body | FECF
+```
+
+## ASM
+
+Le marqueur de synchronisation fait quatre octets.
+
+```text
+1A CF FC 1D
+```
+
+Le récepteur cherche une correspondance exacte, puis réessaie en tolérant jusqu'à trois bits erronés (`hamming <= 3`), si bien qu'un en-tête abîmé dans ses premiers bits se synchronise quand même.
+
+## En-tête
+
+Seize octets.
+
+| offset | size | Contenu |
+| --- | --- | --- |
+| 0 | 4 | ASM |
+| 4 | 1 | Version (`0x01`) |
+| 5 | 1 | Drapeaux |
+| 6 | 2 | Numéro de séquence (u16, little endian) |
+| 8 | 2 | Longueur de charge (u16, little endian) |
+| 10 | 2 | 16 bits bas du hachage de schéma |
+| 12 | 2 | Réservé (0) |
+| 14 | 2 | HeaderCRC (u16, little endian) |
+
+### Drapeaux
+
+| bit | Nom | Signification |
+| --- | --- | --- |
+| 0 | `FECF` | Un CRC32C final est présent |
+| 1 | `RS` | Codé Reed-Solomon |
+| 5 | `ILV` | Entrelacé |
+| 6 | `TMR` | En-tête triplé |
+
+### Hachage de schéma
+
+Les quatre premiers octets du SHA-256 de la charge se lisent comme un u32, et les 16 bits bas vont dans l'en-tête.
+
+```rust
+let h = flashjson::sha256(payload);
+let tag = u32::from_le_bytes([h[0], h[1], h[2], h[3]]) as u16;
+```
+
+Le récepteur le recalcule depuis la charge décodée et compare, ce qui repère tôt un schéma erroné.
+
+## HeaderCRC
+
+CRC-16/CCITT-FALSE sur les 14 premiers octets de l'en-tête, ASM compris. Valeur initiale `0xFFFF`, polynôme `0x1021`, pas de réflexion, pas de XOR final.
+
+```rust
+let crc = flashjson::ds_crc16(&header[..14]);
+```
+
+## FECF
+
+CRC-32C (Castagnoli) sur toute la trame sauf le FECF. Valeur initiale `0xFFFFFFFF`, polynôme `0x1EDC6F41` réfléchi en `0x82F63B78`, XOR final.
+
+```rust
+let fecf = flashjson::ds_crc32c(&frame_without_fecf);
+```
+
+Avec RS, le FECF est aussi vérifié sur la trame réencodée. Une des deux correspondances suffit.
+
+## TMR
+
+L'en-tête est écrit trois fois et le récepteur vote octet par octet.
+
+```text
+voted[i] = a[i] if a[i] == b[i] or a[i] == c[i] else b[i]
+```
+
+Le résultat n'est accepté comme TMR que s'il commence par l'ASM et que l'HeaderCRC est valide. Une copie abîmée est récupérée.
+
+## Entrelacement
+
+La profondeur 4 réordonne les octets pour répartir les erreurs en rafale.
+
+```text
+entrée : d0 d1 d2 d3 d4 d5 d6 d7
+sortie : d0 d4 d1 d5 d2 d6 d3 d7
+```
+
+L'implémentation écrit une matrice par lignes et la lit par colonnes. Une longueur qui n'est pas un multiple de quatre est complétée par des zéros et tronquée au décodage.
+
+## Reed-Solomon
+
+RS(255, 223) : 223 octets de données et 32 de parité par bloc.
+
+- Corps : GF(2^8), polynôme primitif `0x187` (x^8 + x^7 + x^2 + x + 1)
+- Racines du générateur : de α^112 à α^143
+- Capacité de correction : 16 octets
+
+```text
+payload 223 octets -> 255 octets
+payload 446 octets -> deux blocs de 223+32
+```
+
+Les charges de plus de 223 octets sont découpées et chaque bloc est codé indépendamment. Le décodage calcule d'abord les syndromes ; s'ils sont tous nuls, l'entrée est renvoyée. Sinon Berlekamp-Massey trouve le localisateur, Chien search les positions et Forney les valeurs.
+
+Plus de 16 erreurs laissent des syndromes non nuls et renvoient une erreur. Des données corrompues ne sont jamais renvoyées en silence.
+
+## Étapes de décodage
+
+1. Trouver l'ASM (jusqu'à trois bits erronés).
+2. Lire les drapeaux. Avec TMR, voter sur les trois en-têtes.
+3. Valider l'HeaderCRC.
+4. Déduire la longueur du corps. RS utilise des unités `223+32` ; ILV arrondit à un multiple de quatre.
+5. Annuler l'entrelacement.
+6. Décoder Reed-Solomon.
+7. Valider le FECF.
+8. Renvoyer la charge.
+
+## Limites
+
+- Les charges sont plafonnées à 4096 octets ; au-delà on obtient `ErrorKind::Limit`.
+- Le numéro de séquence est un u16. Le rebouclage incombe à l'appelant.
+- Cette trame n'est pas la disposition interne de `.jsonbin`. C'est le conteneur externe pour envoyer des fragments.

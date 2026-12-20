@@ -1,0 +1,46 @@
+---
+title: "Limits and prohibitions"
+description: "What an addon cannot reach, and the invariants it must respect."
+icon: "ban"
+---
+
+The Extension API is the boundary that keeps the core intact. These are rejected.
+
+| Prohibited | Reason |
+| --- | --- |
+| Rewriting core internals | Protect the core |
+| Touching internal memory | Stability |
+| Reaching private functions | Version compatibility |
+| Changing the license notice | Rights protection |
+| Replacing the Extension API itself | API stability |
+
+## Structural limits
+
+- Only the types and functions exported from `ext` are reachable. Other core modules are not `pub`.
+- The registry lives inside `OnceLock<Mutex<...>>` and cannot be swapped from outside.
+- `ext::LICENSE` is a `const` and cannot be changed at runtime.
+- `install` rejects reserved IDs.
+
+## Reserved IDs
+
+These IDs and any ID starting with them are unavailable.
+
+- `flashjson`
+- `core`
+- `ext`
+
+Using one fails with `ErrorKind::Ext`. `uninstall` rejects them too.
+
+## Versioning
+
+`ext::api_version()` currently returns `1`. `ext::CORE_VERSION` is the crate version.
+
+The API version is bumped whenever the surface changes. Check it in your addon.
+
+## Threads
+
+Addons must be `Send + Sync + 'static`. Uninstalling only succeeds when nothing depends on the addon.
+
+## Relationship to the core
+
+The core calls addons, but an addon never holds core state. It receives `Node`, `ParseOptions`, `EmitOpts`, and `Error`, all by value or reference. The registry lock is released around the call, so calling another addon from inside one does not deadlock.

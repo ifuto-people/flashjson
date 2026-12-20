@@ -1,0 +1,61 @@
+---
+title: "압축"
+description: "zstd, LZ4, deflate 구현과 선택 방법."
+icon: "file-zipper"
+---
+
+`.jsonbin` 페이로드는 세 방식 중 하나로 압축됩니다. 모두 외부 크레이트 없이 코어 안에 구현되어 있습니다.
+
+## 압축 ID
+
+| ID | 방식 | 구현 |
+| --- | --- | --- |
+| `0` | 무압축 | 그대로 |
+| `1` | zstd | raw block만 |
+| `2` | LZ4 | block 형식 |
+| `3` | deflate | raw deflate |
+
+## 자동 선택
+
+기본은 `@compress.auto`입니다. LZ4, deflate, zstd 순으로 시도해 가장 짧은 것을 씁니다.
+
+```rust
+let packed = flashjson::to_jsonbin(&doc)?;
+```
+
+작은 데이터는 LZ4, 큰 데이터는 zstd가 이기는 경향이 있습니다. 어느 것도 원본보다 짧지 않으면 ID `0`으로 둡니다.
+
+## 고정
+
+```rust
+let packed = flashjson::to_jsonbin_with(&doc, 1)?; // zstd 고정
+```
+
+선언으로도 지정합니다.
+
+```text
+@compress.lz4
+{"a":1}
+```
+
+## zstd
+
+`0x28B5 0x2AFD` 매직, 프레임 헤더, raw block 배열을 따릅니다. 사전은 쓰지 않습니다. 블록은 128KiB까지입니다.
+
+## LZ4
+
+4바이트 토큰(리터럴 길이 4bit + 매치 길이 4bit)과 2바이트 오프셋으로 표현하는 LZ4 block 형식입니다. 마지막 리터럴로 끝나는 규칙도 지킵니다.
+
+## deflate
+
+RFC 1951 raw deflate입니다. 고정·동적 허프만을 모두 읽고, 쓰기는 고정 허프만입니다. zlib 헤더(RFC 1950)는 붙이지 않습니다.
+
+## 복호 제약
+
+- 전개 후 길이는 헤더 값과 일치해야 합니다. `id == 0`일 때 특히 엄격히 검사합니다.
+- 전개 길이 상한은 64MiB입니다.
+- 깨진 스트림은 `ErrorKind::Binary`로 실패합니다. 부분 복원해 돌려주지 않습니다.
+
+## 다른 언어 구현
+
+Python과 JavaScript는 세 방식을 모두 읽고 씁니다. Go, C, C++, C#, Java, PHP, Swift는 읽기만 합니다. golden 파일(`target/golden.zstd.jsonbin` 등)을 각 언어 테스트가 읽어 구현 간 일치를 확인합니다.

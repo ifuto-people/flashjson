@@ -1,0 +1,91 @@
+---
+title: "Intérieur"
+description: "Modules, flux, direction des dépendances, nombres et @binparse."
+icon: "sitemap"
+---
+
+Le cœur est divisé en une vingtaine de modules. Tous privés ; la seule surface publique est `flashjson::ext` et les types réexportés par `lib.rs`.
+
+## Modules
+
+| Module | Rôle |
+| --- | --- |
+| `lex` | Tokeniseur : chaînes étiquetées, nombres, unités, mots-clés |
+| `parse` | Analyseur : directives, annotations, ancres, patches, générateurs |
+| `ast` | `Node`, `NodeKind`, expressions de type, configuration, modificateurs |
+| `check` | Vérification des types : profils, plages, contraintes, types inconnus |
+| `ser` | Sortie : JSON et FlashJson, masquage |
+| `norm` | Normalisation : arrondi, Unicode, politique d'échappement |
+| `num` | `BigInt` à précision arbitraire et `Decimal` décimal |
+| `text` | Contrôles des types chaîne |
+| `data` | Devises et unités connues |
+| `ptr` | JSON Pointer (RFC 6901) |
+| `jcs` | JSON Canonicalization Scheme (RFC 8785) |
+| `jsonbin` | En-tête `.jsonbin` et choix de compression |
+| `justpack` | Encodage et décodage JustPack |
+| `compress` | zstd, LZ4, deflate |
+| `ds` | Trames DS, CRC, Reed-Solomon |
+| `bin` | `Document`, `Runtime`, représentation `@binparse` |
+| `hash` | SHA-256 |
+| `rng` | ChaCha20 et aléa du système |
+| `re` | Moteur regex pour les types `match` et les étiquettes `re` |
+| `gens` | Générateurs |
+| `ext` | Extension API |
+| `error` | Erreurs et avertissements |
+
+## Flux
+
+```text
+texte
+  ↓ ext::rewrite_src        (middleware)
+  ↓ ext::try_parse          (analyseurs des addons)
+  ↓ lex → parse             (jetons → syntaxe)
+  ↓ check                   (vérification des types)
+  ↓ ext::after_parse        (optimiseurs → validateurs)
+Document
+```
+
+La sortie va dans l'autre sens : `ser` construit une chaîne, puis `ext::rewrite_out` la traverse. Un formateur enregistré remplace la sortie par défaut pour son nom.
+
+## Direction des dépendances
+
+`ast` et `error` sont utilisés partout et n'utilisent rien. `ext` ne voit que `ast`, `error` et `parse`. `parse` appelle `ext`, mais `ext` n'entre jamais dans l'intérieur de `parse`. Cette direction unique est ce qui fait de l'Extension API une frontière.
+
+<Note>
+Il y a exactement un endroit où `check` appelle `ext::has_type`, pour qu'un type enregistré par un addon ne soit pas signalé comme inconnu.
+</Note>
+
+## Nombres
+
+Les entiers sont des `BigInt`, les décimaux des `Decimal`. `as_f64()` ne renvoie `Some` que si la valeur est exactement représentable, donc la conversion avec perte n'arrive jamais implicitement.
+
+```rust
+let n = flashjson::from_str("9007199254740993")?;
+assert_eq!(n.to_value().as_int_string().as_deref(), Some("9007199254740993"));
+assert!(n.to_value().as_f64().is_none());
+```
+
+Les valeurs ne deviennent des doubles que lors de l'écriture en `.jsonbin`, d'une conversion explicite ou d'une normalisation JCS.
+
+## Normalisation
+
+RFC 8785 ne s'applique qu'avec `@profile.sec` et `@canonical.jcs` ensemble.
+
+1. Trier les clés par unités de code UTF-16.
+2. Aucun espace.
+3. Nombres exactement comme `Number#toString` d'ECMAScript.
+4. N'échapper que le nécessaire.
+
+Les vecteurs de l'annexe B sont vérifiés par `canonical_jcs_numbers` dans `tests/spec.rs`.
+
+## `@binparse`
+
+Abaisse le document en représentation binaire (bande, blob, index) pour accélérer les recherches par pointeur.
+
+```rust
+let doc = flashjson::parse("@binparse\n{\"a\":1}")?;
+assert!(doc.is_binary());
+let stats = doc.binary_stats().unwrap();
+```
+
+Seuls les documents avec `@binparse`, sans `@import` et sans générateur entrent dans le cache.

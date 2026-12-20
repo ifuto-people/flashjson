@@ -1,0 +1,59 @@
+---
+title: "Python API"
+description: "flashjson モジュールの関数と制約。"
+icon: "python"
+---
+
+```python
+import flashjson
+```
+
+## 関数
+
+| 関数 | 内容 |
+| --- | --- |
+| `parse(text)` | JSON / FlashJson テキストを読む |
+| `to_json(value)` | JSON 文字列にする |
+| `encode_jsonbin(value, compression=0)` | `.jsonbin` にする |
+| `decode_jsonbin(buf)` | `.jsonbin` を読む |
+| `encode_justpack(value)` | JustPack だけを書き出す |
+| `decode_justpack(buf)` | JustPack を読む |
+
+## 使う
+
+```python
+value = flashjson.parse('{"a": 1}')
+text = flashjson.to_json(value)
+blob = flashjson.encode_jsonbin(value, 0)
+value = flashjson.decode_jsonbin(blob)
+```
+
+## 圧縮 ID
+
+`encode_jsonbin` の第 2 引数は `0` 無圧縮、`1` zstd、`2` LZ4、`3` deflate です。
+
+```python
+for cid in (0, 1, 2, 3):
+    packed = flashjson.encode_jsonbin({"k": "v"}, cid)
+    assert flashjson.decode_jsonbin(packed)["k"] == "v"
+```
+
+## 受け付ける入力
+
+- 通常の JSON
+- 行コメントとブロックコメント
+- 一部のタグ付き文字列（`sha256`、`semver`、`email`、`ipv4`、`ipv6`、`color`、`ulid`、`dur`、`hex`、`b64`、`re`、`d`、`t`、`u`）
+
+## 制約
+
+- 型注釈（`as int32`）と単位は評価しません。値だけを取り出します。
+- 宣言（`@strict` など）は読み飛ばします。
+- 対応バージョンは Python 3.10 以上です。
+
+## テスト
+
+```bash
+python libs/python/test_flashjson.py
+```
+
+`target/golden*.jsonbin` を読み、Rust 実装と同じ値になることを確認します。

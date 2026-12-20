@@ -1,0 +1,166 @@
+---
+title: "Écrire un addon"
+description: "Middleware, validateurs, formateurs, sérialiseurs et gestionnaires d'erreur."
+icon: "book-open"
+---
+
+## Middleware
+
+Le middleware s'accroche à la lecture et à l'écriture. `read` reçoit le texte brut et le remplace ou le laisse passer.
+
+```rust
+use flashjson::ext::{MwAction, MwFn, MwInput};
+use flashjson::Error;
+
+struct StripBom;
+
+impl MwFn for StripBom {
+    fn read(&self, input: MwInput<'_>) -> Result<MwAction, Error> {
+        match input.src.strip_prefix('\u{FEFF}') {
+            Some(rest) => Ok(MwAction::Replace(rest.to_string())),
+            None => Ok(MwAction::Continue),
+        }
+    }
+
+    fn write(&self, text: &str) -> Result<String, Error> {
+        Ok(text.to_string())
+    }
+}
+```
+
+`write` voit la sortie formatée et peut la réécrire.
+
+## Analyseur
+
+Un analyseur inspecte l'entrée et renvoie `Some` quand il reconnaît le format.
+
+```rust
+api.parser_fn(
+    |src| src.starts_with("%%echo "),
+    |src, _| {
+        let rest = src.trim_start_matches("%%echo ").trim();
+        Ok(flashjson::Node::new(
+            flashjson::NodeKind::Str(rest.to_string()),
+            flashjson::Span::new(0, rest.len() as u32),
+        ))
+    },
+);
+```
+
+## Validateur
+
+Les validateurs tournent après l'analyse, dans l'ordre d'enregistrement.
+
+```rust
+api.validator(|node: &flashjson::Node| {
+    if matches!(node.kind, flashjson::NodeKind::Array(_)) {
+        return Err(flashjson::Error::bare(
+            flashjson::ErrorKind::Ext,
+            "les tableaux sont interdits",
+        ));
+    }
+    Ok(())
+});
+```
+
+## Formateur
+
+Donner le nom d'un formateur intégré remplace la sortie standard.
+
+```rust
+api.formatter("json", |node: &flashjson::Node, _: &flashjson::EmitOpts| {
+    Ok("/* custom */ null".to_string())
+});
+```
+
+## Requête
+
+```rust
+api.query("pick", |node: &flashjson::Node, expr: &str| {
+    if let flashjson::NodeKind::Object(es) = &node.kind {
+        if let Some((_, v)) = es.iter().find(|(k, _)| k == expr) {
+            return Ok(v.clone());
+        }
+    }
+    Err(flashjson::Error::bare(flashjson::ErrorKind::Ext, "clé absente"))
+});
+```
+
+## Convertisseur
+
+```rust
+api.converter("lines", |node: &flashjson::Node, _: &str| match &node.kind {
+    flashjson::NodeKind::Str(s) => Ok(s.as_bytes().to_vec()),
+    _ => Err(flashjson::Error::bare(flashjson::ErrorKind::Ext, "chaîne requise")),
+});
+```
+
+## Sérialiseur
+
+`SerFn` implémente les deux sens.
+
+```rust
+struct BlobSer;
+
+impl flashjson::ext::SerFn for BlobSer {
+    fn encode(&self, node: &flashjson::Node) -> Result<Vec<u8>, flashjson::Error> {
+        match &node.kind {
+            flashjson::NodeKind::Str(s) => {
+                let mut out = b"BLOB".to_vec();
+                out.extend_from_slice(s.as_bytes());
+                Ok(out)
+            }
+            _ => Err(flashjson::Error::bare(
+                flashjson::ErrorKind::Ext,
+                "chaîne requise",
+            )),
+        }
+    }
+
+    fn decode(&self, bytes: &[u8]) -> Result<flashjson::Node, flashjson::Error> {
+        if !bytes.starts_with(b"BLOB") {
+            return Err(flashjson::Error::bare(
+                flashjson::ErrorKind::Ext,
+                "ce n'est pas un BLOB",
+            ));
+        }
+        let s = std::str::from_utf8(&bytes[4..]).unwrap();
+        Ok(flashjson::Node::new(
+            flashjson::NodeKind::Str(s.into()),
+            flashjson::Span::new(0, 0),
+        ))
+    }
+}
+```
+
+## Optimiseur
+
+Les optimiseurs réécrivent l'arbre juste après l'analyse, avant les validateurs.
+
+```rust
+api.optimizer(|node: &mut flashjson::Node| {
+    if let flashjson::NodeKind::Str(s) = &node.kind {
+        let t = s.trim().to_string();
+        node.kind = flashjson::NodeKind::Str(t);
+    }
+    Ok(())
+});
+```
+
+## Gestionnaire d'erreur
+
+Les gestionnaires réécrivent les erreurs nées dans les addons. Changer le type depuis `Ext` fait traiter l'erreur comme celle du cœur.
+
+```rust
+api.error_handler(|e: flashjson::Error| {
+    if e.message.contains("les tableaux sont interdits") {
+        flashjson::Error::bare(flashjson::ErrorKind::Ext, "array.denied")
+    } else {
+        e
+    }
+});
+```
+
+## Ordre
+
+Les addons tournent dans l'ordre d'installation. Les analyseurs sont essayés dans l'ordre et le premier dont `sniff` renvoie vrai gagne. Validateurs et optimiseurs tournent pour chaque addon dans l'ordre.

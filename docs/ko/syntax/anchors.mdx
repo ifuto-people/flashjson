@@ -1,0 +1,103 @@
+---
+title: "앵커와 패치"
+description: "값 재사용, 환경 변수, 차분 패치, 단언."
+icon: "link"
+---
+
+## 앵커
+
+`&이름`으로 값을 정의하고 `*이름`으로 참조합니다.
+
+```text
+@no-as-any
+{
+  "base": &cpu { "mem": 16 },
+  "gpu": { ...*cpu, "gpus": 4 }
+}
+```
+
+`...*cpu`는 객체 펼치기입니다. 키가 충돌하면 뒤가 이깁니다.
+
+참조가 순환하면 오류입니다. 깊이와 전개 횟수에는 상한이 있습니다(`@max_anchor_depth`, `@max_alias_expansions`).
+
+## 환경 변수
+
+`$env("NAME")`으로 환경 변수를 읽습니다. 기본은 금지이며 `@allow_env`가 필요합니다.
+
+```text
+@allow_env.true
+{"port": $env("PORT", 8080)}
+```
+
+두 번째 인수는 기본값입니다. 바이너리로 낮출 때 기본값이 있으면 그 값을, 없으면 `null`을 씁니다.
+
+## 패치
+
+`@diff`를 붙이면 `patch` 블록을 적용할 수 있습니다.
+
+```text
+@diff
+@no-as-any
+{"timeout": 1, "tags": ["a"]}
+patch {
+  set "timeout" = 5;
+  del "old";
+  append "tags" = "prod";
+}
+```
+
+| 명령 | 내용 |
+| --- | --- |
+| `set <ptr> = 값` | 치환 |
+| `del <ptr>` | 삭제 |
+| `append <ptr> = 값` | 배열에 추가 |
+
+포인터는 JSON Pointer입니다. `move`, `copy`, `test`는 미구현입니다.
+
+## 단언
+
+`@assert(식)`을 컨테이너 안에 쓰면 그 위치에서 조건을 검사합니다.
+
+```text
+@no-as-any
+{
+@assert(1 + 1 == 2)
+"a": 1
+}
+```
+
+거짓이면 `ErrorKind::Assert`로 실패합니다.
+
+## 수식어
+
+값 뒤에 수식어를 씁니다. 쉼표로 여러 개를 붙일 수 있습니다.
+
+```text
+[14 as int8, immutable, 20 as int8]
+```
+
+| 수식어 | 효과 |
+| --- | --- |
+| `immutable` | 불변 지정 (`@can_immutable` 필요) |
+| `logmask` | 전체 가림 (Sec) |
+| `logmask.partial<N>` | 끝 N자만 남김 (Sec) |
+| `logmask.hash` | 해시로 치환 (Sec) |
+| `debrc.immutable` / `debrc.logmask` | 일괄 지정 해제 |
+| `trim` | 앞뒤 공백 제거 |
+| `to_lower` / `to_upper` | 대소문자 변환 |
+| `deprecated("이유")` | 비권장 표시 |
+| `default(값)` | 기본값 |
+
+`@can_immutable`이 없으면 `immutable`은 오류입니다. 쓰기 되돌림을 기대하는 호출자가 놀라지 않도록 기본은 불변이 아닙니다.
+
+## 문서 주석
+
+`///` 줄은 바로 뒤 값의 문서로 보관됩니다.
+
+```text
+@no-as-any
+/// timeout in milliseconds
+{"ms": 1}
+```
+
+`node.doc`에서 꺼냅니다.

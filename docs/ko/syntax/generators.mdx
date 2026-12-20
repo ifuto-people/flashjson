@@ -1,0 +1,63 @@
+---
+title: "제너레이터"
+description: "; 식으로 그 자리에서 값을 생성합니다."
+icon: "wand-magic-sparkles"
+---
+
+`;이름(...)` 형태로 값을 생성합니다. 생성은 읽는 시점에 일어납니다.
+
+```text
+{"id": ;uuid(), "at": ;now()}
+```
+
+## 목록
+
+| 식 | 내용 |
+| --- | --- |
+| `;random(...)` | 난수 |
+| `;pick(...)` / `;choice(...)` | 후보에서 선택 |
+| `;uuid()` | UUID v4 |
+| `;ulid()` | ULID |
+| `;nanoid()` | 짧은 ID |
+| `;hex(n)` | 16진 바이트열 |
+| `;base64(n)` | Base64 바이트열 |
+| `;bytes(n)` | 바이트 배열 |
+| `;bool()` / `;coin()` | 불리언 |
+| `;roll(...)` | 주사위 |
+| `;now()` | 현재 시각 |
+| `;upper(s)` / `;lower(s)` / `;trim(s)` | 문자열 변환 |
+| `;len(x)` | 길이 |
+| `;concat(...)` | 연결 |
+| `;repeat(s, n)` | 반복 |
+| `;join(xs, sep)` | 결합 |
+| `;substr(s, start, len)` | 부분 문자열 |
+| `;replace(s, from, to)` | 치환 |
+| `;clamp(x, lo, hi)` | 범위 안으로 |
+| `;abs(x)` | 절댓값 |
+| `;min(...)` / `;max(...)` | 최소·최대 |
+| `;sum(...)` | 합계 |
+| `;floor(x)` / `;ceil(x)` | 내림·올림 |
+| `;pow(x, n)` | 거듭제곱 |
+| `;sha256(x)` | 해시 |
+| `;env(NAME)` | 환경 변수 |
+
+## 시각 형식
+
+`;now()`는 형식을 지정할 수 있습니다.
+
+```text
+{"s": ;now(s), "ms": ;now(ms), "us": ;now(us)}
+{"rfc": ;now(rfc3339), "rfcms": ;now(rfc3339ms), "date": ;now(date)}
+```
+
+## 재현성
+
+`;random` 등은 시드를 지정할 수 있습니다. 시드를 고정하면 같은 결과가 나옵니다.
+
+```text
+{"n": ;random(seed=42, 1..=100)}
+```
+
+## 캐시와의 관계
+
+제너레이터가 포함된 문서는 volatile로 취급되어 `@binparse` 캐시 대상에서 빠집니다. 같은 입력이라도 결과가 달라질 수 있기 때문입니다.

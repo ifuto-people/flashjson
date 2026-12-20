@@ -1,0 +1,105 @@
+---
+title: "Extension API"
+description: "Add parsers, types, and serializers with addons."
+icon: "puzzle-piece"
+---
+
+The Extension API lives in `flashjson::ext`. An addon implements one trait and registers with `install`.
+
+```rust
+use flashjson::ext::{install, Addon, Manifest, Registrar};
+
+struct MyAddon;
+
+impl Addon for MyAddon {
+    fn manifest(&self) -> Manifest {
+        Manifest {
+            id: "acme.json".into(),
+            version: "1.0.0".into(),
+            depends: vec![],
+        }
+    }
+
+    fn register(&self, api: &mut Registrar) {
+        // register slots here
+    }
+}
+
+install(MyAddon)?;
+```
+
+## Slots
+
+| Slot | Method | Role |
+| --- | --- | --- |
+| Parser | `parser` / `parser_fn` | Recognise and read a custom input |
+| Formatter | `formatter(name, f)` | Replace the output for a name |
+| Validator | `validator(f)` | Inspect the whole tree after parsing |
+| Query | `query(name, f)` | Search and extract |
+| Converter | `converter(name, f)` | Convert to another format |
+| Serializer | `serializer(name, f)` | Custom binary encode and decode |
+| Optimizer | `optimizer(f)` | Rewrite the tree after parsing |
+| Middleware | `middleware(f)` | Hook reads and writes |
+| Custom Type | `custom_type(name, f)` | Evaluate `as name` |
+| Error Handler | `error_handler(f)` | Rewrite errors |
+
+## Caller functions
+
+| Function | Purpose |
+| --- | --- |
+| `ext::query(&node, lang, expr)` | Query |
+| `ext::convert(&node, format)` | Convert |
+| `ext::serialize(name, &node)` | Serialize |
+| `ext::deserialize(name, &bytes)` | Deserialize |
+| `ext::custom(type_id, node)` | Build a custom-typed value |
+| `ext::custom_id(&node)` / `custom_data(&node)` | Read a custom-typed value |
+| `ext::installed()` | List installed addons |
+| `ext::uninstall(id)` | Remove an addon |
+| `ext::license()` / `api_version()` | License and API version |
+
+## Naming
+
+Names given to `formatter`, `query`, `converter`, and `serializer` are prefixed with the addon ID.
+
+```rust
+// With id "acme.json"
+api.serializer("blob", f);
+
+// Call it as
+flashjson::ext::serialize("acme.json.blob", &node)?;
+```
+
+If a name contains a dot, it must start with your own ID or it is not registered.
+
+## Custom types
+
+A name registered with `custom_type` becomes usable as a type.
+
+```text
+@strict
+"tag:1" as tagid
+```
+
+`TypeFn::check` receives the `Node` and returns an error when it does not fit.
+
+To build a value, use `custom`.
+
+```rust
+let node = flashjson::ext::custom("acme.json.tagid", value)?;
+```
+
+That produces `{"$fj.type": "...", "$fj.data": ...}`. Read it back with `custom_id` and `custom_data`.
+
+## Dependencies
+
+`Manifest::depends` lists addons that must be installed first.
+
+```rust
+Manifest {
+    id: "acme.extra".into(),
+    version: "1.0.0".into(),
+    depends: vec!["acme.json".into()],
+}
+```
+
+If a dependency is missing, `install` fails. Uninstalling something that others depend on also fails.

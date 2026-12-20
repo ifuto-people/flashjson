@@ -1,0 +1,119 @@
+---
+title: "API Rust"
+description: "Funzioni pubbliche, Document, Node, Runtime ed Error."
+icon: "rust"
+---
+
+## Lettura
+
+| Funzione | Scopo |
+| --- | --- |
+| `from_str(&str)` | Analizza una stringa |
+| `parse(&str)` | Alias di `from_str` |
+| `parse_with(&str, &ParseOptions)` | Passa nome file o directory base |
+| `parse_bytes(&[u8], &ParseOptions)` | Distingue `.jsonbin` dal testo |
+| `parse_file(path)` | Legge un file |
+
+`ParseOptions` porta `filename` e `base_dir`, usati per risolvere `@import`.
+
+```rust
+let doc = flashjson::parse_with(
+    "@import \"common.json\"\n{\"own\": 1}",
+    &flashjson::ParseOptions {
+        filename: Some("main.json".into()),
+        base_dir: Some(".".into()),
+    },
+)?;
+```
+
+## Scrittura
+
+| Funzione | Scopo |
+| --- | --- |
+| `to_json(&Document)` | JSON normale |
+| `to_flashjson(&Document)` | Forma FlashJson |
+| `to_jsonbin(&Document)` | `.jsonbin` con compressione automatica |
+| `to_jsonbin_with(&Document, u8)` | Fissa l'ID di compressione |
+
+`Document` ha metodi con gli stessi nomi.
+
+```rust
+let doc = flashjson::from_str("{\"a\":1}")?;
+let text = doc.to_json()?;
+let bin = doc.to_jsonbin()?;
+```
+
+## Valori
+
+`Document::to_value()` restituisce un `Node`. Un `Node` porta `NodeKind`, tipo, modificatori, span e commento di documentazione.
+
+```rust
+let node = doc.pointer("/a").unwrap();
+assert_eq!(node.as_i64(), Some(1));
+```
+
+| Metodo | Scopo |
+| --- | --- |
+| `as_i64()` / `as_u64()` / `as_f64()` | Numeri |
+| `as_int_string()` | Testo intero senza perdere precisione |
+| `as_str()` | Stringa |
+| `is_null()` | Controllo null |
+| `get_index(i)` | Elemento di array |
+| `pointer(ptr)` | JSON Pointer |
+
+## Document
+
+| Metodo | Scopo |
+| --- | --- |
+| `pointer(ptr)` | Legge con JSON Pointer |
+| `try_set_pointer(ptr, node)` | Scrive con JSON Pointer |
+| `warnings()` | Elenco avvisi |
+| `is_binary()` | Se `@binparse` l'ha abbassato |
+| `binary_stats()` | Statistiche della forma binaria |
+| `compress()` | ID di compressione |
+
+`binary_stats()` restituisce `tape_len`, `blob_len` e `indexed_objects`.
+
+## Runtime
+
+`Runtime` mette in cache i risultati. `from_str` e simili usano un runtime condiviso dal processo, quindi una seconda lettura dello stesso input colpisce la cache.
+
+```rust
+let mut rt = flashjson::Runtime::new();
+let a = rt.parse("{\"a\":1}", &Default::default())?;
+let b = rt.parse("{\"a\":1}", &Default::default())?;
+```
+
+I documenti con generatori o `@import` non vengono messi in cache.
+
+## Altre funzioni
+
+| Funzione | Scopo |
+| --- | --- |
+| `sha256(&[u8])` / `hex32(&[u8; 32])` | Hash |
+| `ds_encode(seq, payload, with_rs)` / `ds_decode(bytes)` | Frame |
+| `ds_crc16(data)` / `ds_crc32c(data)` | CRC del frame |
+| `Error` / `ErrorKind` / `Warning` | Errori e avvisi |
+
+## Errori
+
+`Error` porta `kind`, `message`, `line`, `column` e `offset`. Ci sono dieci tipi.
+
+| Tipo | Significato |
+| --- | --- |
+| `Lex` | Errore lessicale |
+| `Parse` | Errore di sintassi |
+| `Type` | Errore di tipo |
+| `Directive` | Errore di direttiva |
+| `Security` | Vincolo di sicurezza |
+| `Limit` | Limite superato |
+| `Assert` | `@assert` fallita |
+| `Io` | I/O su file |
+| `Binary` | `.jsonbin` o JustPack |
+| `Ext` | Addon |
+
+`Display` rende `tipo: riga L colonna C: messaggio`.
+
+## Tipi riesportati
+
+`Config`, `EmitOpts`, `Node`, `NodeKind`, `Profile`, `Span`, `TypeExpr`, `Document`, `Runtime`, `BinaryStats`, `Error`, `ErrorKind`, `Warning`, `BigInt`, `Decimal` e `ParseOptions`.

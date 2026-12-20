@@ -1,0 +1,46 @@
+---
+title: "Limites et interdictions"
+description: "Ce qu'un addon ne peut pas atteindre et les invariants à respecter."
+icon: "ban"
+---
+
+L'Extension API est la frontière qui garde le cœur intact. Ces choses sont refusées.
+
+| Interdit | Raison |
+| --- | --- |
+| Réécrire l'intérieur du cœur | Protéger le cœur |
+| Toucher la mémoire interne | Stabilité |
+| Atteindre des fonctions privées | Compatibilité de version |
+| Changer la mention de licence | Protection des droits |
+| Remplacer l'Extension API elle-même | Stabilité de l'API |
+
+## Limites structurelles
+
+- Seuls les types et fonctions exportés par `ext` sont atteignables. Les autres modules du cœur ne sont pas `pub`.
+- Le registre vit dans `OnceLock<Mutex<...>>` et ne peut pas être remplacé de l'extérieur.
+- `ext::LICENSE` est une `const` et ne change pas à l'exécution.
+- `install` refuse les identifiants réservés.
+
+## Identifiants réservés
+
+Ces identifiants et tout identifiant qui commence par eux ne sont pas disponibles.
+
+- `flashjson`
+- `core`
+- `ext`
+
+En utiliser un échoue avec `ErrorKind::Ext`. `uninstall` les refuse aussi.
+
+## Versionnage
+
+`ext::api_version()` renvoie actuellement `1`. `ext::CORE_VERSION` est la version du crate.
+
+La version de l'API monte quand la surface change. Vérifiez-la dans votre addon.
+
+## Threads
+
+Les addons doivent être `Send + Sync + 'static`. La désinstallation ne réussit que quand rien ne dépend de l'addon.
+
+## Rapport au cœur
+
+Le cœur appelle les addons, mais un addon ne conserve pas d'état du cœur. Il reçoit `Node`, `ParseOptions`, `EmitOpts` et `Error`, tous par valeur ou référence. Le verrou du registre est relâché pendant l'appel, donc appeler un autre addon depuis l'intérieur ne provoque pas d'interblocage.

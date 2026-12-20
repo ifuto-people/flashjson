@@ -1,0 +1,82 @@
+---
+title: ".jsonbin"
+description: "The FJSN header, compression IDs, profiles, and read/write."
+icon: "binary"
+---
+
+`.jsonbin` is the binary form. It is a 16-byte header followed by a compressed JustPack payload. The only extension is `.jsonbin`.
+
+## Header
+
+```text
+offset  size  field
+0       4     magic "FJSN"
+4       1     version (1)
+5       1     flags
+6       1     compression id
+7       1     profile (low 4 bits) | layout (high 4 bits)
+8       8     uncompressed length (u64, little endian)
+16      ...   payload
+```
+
+### Compression IDs
+
+| ID | Method |
+| --- | --- |
+| `0` | None |
+| `1` | zstd (raw block) |
+| `2` | LZ4 (block) |
+| `3` | deflate (raw) |
+
+`@compress.auto` (the default) tries all three and keeps the shortest. `@compress.none`, `.zstd`, `.lz4`, and `.deflate` pin one.
+
+### Flags
+
+Only bit 0 is used today, marking whether the payload is compressed.
+
+### Profile
+
+The low 4 bits hold the profile (`0` core, `1` sec, `2` ml, `3` full). The high 4 bits hold the layout version, currently `2`.
+
+## Writing
+
+```rust
+let doc = flashjson::from_str("{\"a\":1}")?;
+let bytes = flashjson::to_jsonbin(&doc)?;
+assert_eq!(&bytes[..4], b"FJSN");
+```
+
+Pinning compression:
+
+```rust
+let bytes = flashjson::to_jsonbin_with(&doc, 1)?; // zstd
+assert_eq!(bytes[6], 1);
+```
+
+## Reading
+
+```rust
+let doc = flashjson::parse_bytes(&bytes, &flashjson::ParseOptions::default())?;
+```
+
+`parse_bytes` checks the first four bytes. If they are not `FJSN`, the input is read as UTF-8 text.
+
+## Limits
+
+The decompressed length is capped at 64MiB. A mismatch between the header length and the actual payload is an error.
+
+<Warning>
+Reading `.jsonbin` reconstructs FlashJson text and parses it again. Keep `@max_depth` and the other limits in force for untrusted input.
+</Warning>
+
+## What is lost
+
+`.jsonbin` carries values only. These are dropped:
+
+- Type annotations (`as int32`)
+- Units (the `ms` in `3000ms`)
+- Modifiers (`immutable`, `logmask`)
+- Doc comments
+- Decimal digits (values become doubles)
+
+Use `to_flashjson` when you need a lossless round trip.

@@ -1,0 +1,57 @@
+---
+title: "Installation"
+description: "Dépôts de paquets, le dépôt git et VS Code."
+icon: "download"
+---
+
+## Dépôts de paquets
+
+```bash
+cargo add flashjson
+pip install flashjson
+npm install flashjson
+```
+
+Le crate Rust n'a aucune dépendance. Il exige `rust-version = "1.85"` et utilise l'edition 2024.
+
+## Depuis le dépôt
+
+```bash
+git clone https://github.com/ifuto-people/flashjson.git
+cd flashjson
+cargo test
+```
+
+## Par langage
+
+| Langage | Étape supplémentaire |
+| --- | --- |
+| Python | Aucune (`flashjson.py` est autonome) |
+| JavaScript | Aucune (Node.js 18 ou plus récent) |
+| Go | Vérifiez `libs/go` avec `go test ./...` |
+| C# | `dotnet run --project libs/csharp` |
+| C / C++ | Incluez `libs/c/` ou `libs/cpp/` directement |
+| Java | `javac libs/java/FlashJson.java` |
+| PHP | `require libs/php/flashjson.php` |
+| Swift | `swift build --package-path libs/swift` |
+
+## VS Code
+
+Une extension colore `.json`, signale les erreurs d'analyse, formate et décode `.jsonbin`.
+
+```bash
+code --install-extension editors/vscode/flashjson-1.0.1.vsix
+```
+
+## Notes de compilation
+
+Sous Windows, `unsafe` est interdit, avec une seule exception pour la source aléatoire du système. Toute autre plateforme interdit `unsafe` complètement. Un intégration via FFI C se heurte à cette contrainte.
+
+## Vérifier
+
+```bash
+cargo test
+cargo test --test cross
+```
+
+`cross` écrit les fichiers golden dans `target/`. Chaque test de langage les lit.

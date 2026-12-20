@@ -1,0 +1,166 @@
+---
+title: "Scrivere un addon"
+description: "Middleware, validatori, formattatori, serializzatori e gestori di errore."
+icon: "book-open"
+---
+
+## Middleware
+
+Il middleware si aggancia alla lettura e alla scrittura. `read` riceve il testo grezzo e lo sostituisce o lo lascia passare.
+
+```rust
+use flashjson::ext::{MwAction, MwFn, MwInput};
+use flashjson::Error;
+
+struct StripBom;
+
+impl MwFn for StripBom {
+    fn read(&self, input: MwInput<'_>) -> Result<MwAction, Error> {
+        match input.src.strip_prefix('\u{FEFF}') {
+            Some(rest) => Ok(MwAction::Replace(rest.to_string())),
+            None => Ok(MwAction::Continue),
+        }
+    }
+
+    fn write(&self, text: &str) -> Result<String, Error> {
+        Ok(text.to_string())
+    }
+}
+```
+
+`write` vede l'output formattato e può riscriverlo.
+
+## Parser
+
+Un parser ispeziona l'input e restituisce `Some` quando riconosce il formato.
+
+```rust
+api.parser_fn(
+    |src| src.starts_with("%%echo "),
+    |src, _| {
+        let rest = src.trim_start_matches("%%echo ").trim();
+        Ok(flashjson::Node::new(
+            flashjson::NodeKind::Str(rest.to_string()),
+            flashjson::Span::new(0, rest.len() as u32),
+        ))
+    },
+);
+```
+
+## Validatore
+
+I validatori girano dopo il parsing, in ordine di registrazione.
+
+```rust
+api.validator(|node: &flashjson::Node| {
+    if matches!(node.kind, flashjson::NodeKind::Array(_)) {
+        return Err(flashjson::Error::bare(
+            flashjson::ErrorKind::Ext,
+            "gli array non sono ammessi",
+        ));
+    }
+    Ok(())
+});
+```
+
+## Formattatore
+
+Dare il nome di un formattatore integrato sostituisce l'output standard.
+
+```rust
+api.formatter("json", |node: &flashjson::Node, _: &flashjson::EmitOpts| {
+    Ok("/* custom */ null".to_string())
+});
+```
+
+## Query
+
+```rust
+api.query("pick", |node: &flashjson::Node, expr: &str| {
+    if let flashjson::NodeKind::Object(es) = &node.kind {
+        if let Some((_, v)) = es.iter().find(|(k, _)| k == expr) {
+            return Ok(v.clone());
+        }
+    }
+    Err(flashjson::Error::bare(flashjson::ErrorKind::Ext, "chiave assente"))
+});
+```
+
+## Convertitore
+
+```rust
+api.converter("lines", |node: &flashjson::Node, _: &str| match &node.kind {
+    flashjson::NodeKind::Str(s) => Ok(s.as_bytes().to_vec()),
+    _ => Err(flashjson::Error::bare(flashjson::ErrorKind::Ext, "serve una stringa")),
+});
+```
+
+## Serializzatore
+
+`SerFn` implementa entrambe le direzioni.
+
+```rust
+struct BlobSer;
+
+impl flashjson::ext::SerFn for BlobSer {
+    fn encode(&self, node: &flashjson::Node) -> Result<Vec<u8>, flashjson::Error> {
+        match &node.kind {
+            flashjson::NodeKind::Str(s) => {
+                let mut out = b"BLOB".to_vec();
+                out.extend_from_slice(s.as_bytes());
+                Ok(out)
+            }
+            _ => Err(flashjson::Error::bare(
+                flashjson::ErrorKind::Ext,
+                "serve una stringa",
+            )),
+        }
+    }
+
+    fn decode(&self, bytes: &[u8]) -> Result<flashjson::Node, flashjson::Error> {
+        if !bytes.starts_with(b"BLOB") {
+            return Err(flashjson::Error::bare(
+                flashjson::ErrorKind::Ext,
+                "non è un BLOB",
+            ));
+        }
+        let s = std::str::from_utf8(&bytes[4..]).unwrap();
+        Ok(flashjson::Node::new(
+            flashjson::NodeKind::Str(s.into()),
+            flashjson::Span::new(0, 0),
+        ))
+    }
+}
+```
+
+## Ottimizzatore
+
+Gli ottimizzatori riscrivono l'albero subito dopo il parsing, prima dei validatori.
+
+```rust
+api.optimizer(|node: &mut flashjson::Node| {
+    if let flashjson::NodeKind::Str(s) = &node.kind {
+        let t = s.trim().to_string();
+        node.kind = flashjson::NodeKind::Str(t);
+    }
+    Ok(())
+});
+```
+
+## Gestore di errore
+
+I gestori riscrivono gli errori nati negli addon. Cambiare il tipo da `Ext` fa trattare l'errore come del nucleo.
+
+```rust
+api.error_handler(|e: flashjson::Error| {
+    if e.message.contains("gli array non sono ammessi") {
+        flashjson::Error::bare(flashjson::ErrorKind::Ext, "array.denied")
+    } else {
+        e
+    }
+});
+```
+
+## Ordine
+
+Gli addon girano in ordine di installazione. I parser sono provati in ordine e vince il primo il cui `sniff` restituisce vero. Validatori e ottimizzatori girano per ogni addon in ordine.

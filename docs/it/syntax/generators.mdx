@@ -1,0 +1,63 @@
+---
+title: "Generatori"
+description: "Valori prodotti sul posto da un'espressione ;."
+icon: "wand-magic-sparkles"
+---
+
+`;nome(...)` produce un valore. La generazione avviene durante la lettura.
+
+```text
+{"id": ;uuid(), "at": ;now()}
+```
+
+## Elenco
+
+| Espressione | Risultato |
+| --- | --- |
+| `;random(...)` | Numero casuale |
+| `;pick(...)` / `;choice(...)` | Sceglie tra candidati |
+| `;uuid()` | UUID v4 |
+| `;ulid()` | ULID |
+| `;nanoid()` | Id corto |
+| `;hex(n)` | Byte esadecimali |
+| `;base64(n)` | Byte Base64 |
+| `;bytes(n)` | Array di byte |
+| `;bool()` / `;coin()` | Booleano |
+| `;roll(...)` | Dado |
+| `;now()` | Ora corrente |
+| `;upper(s)` / `;lower(s)` / `;trim(s)` | Trasformazione di stringa |
+| `;len(x)` | Lunghezza |
+| `;concat(...)` | Concatena |
+| `;repeat(s, n)` | Ripete |
+| `;join(xs, sep)` | Unisce |
+| `;substr(s, start, len)` | Sottostringa |
+| `;replace(s, from, to)` | Sostituisce |
+| `;clamp(x, lo, hi)` | Limita |
+| `;abs(x)` | Valore assoluto |
+| `;min(...)` / `;max(...)` | Minimo, massimo |
+| `;sum(...)` | Somma |
+| `;floor(x)` / `;ceil(x)` | Arrotonda per difetto, eccesso |
+| `;pow(x, n)` | Potenza |
+| `;sha256(x)` | Hash |
+| `;env(NAME)` | Variabile d'ambiente |
+
+## Formati di tempo
+
+`;now()` accetta un formato.
+
+```text
+{"s": ;now(s), "ms": ;now(ms), "us": ;now(us)}
+{"rfc": ;now(rfc3339), "rfcms": ;now(rfc3339ms), "date": ;now(date)}
+```
+
+## Riproducibilità
+
+`;random` e simili accettano un seme. Un seme fisso dà la stessa sequenza.
+
+```text
+{"n": ;random(seed=42, 1..=100)}
+```
+
+## Cache
+
+Un documento con un generatore è volatile ed è escluso dalla cache di `@binparse`, perché il risultato può cambiare a ogni lettura.

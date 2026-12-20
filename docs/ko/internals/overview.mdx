@@ -1,0 +1,91 @@
+---
+title: "내부 구조"
+description: "모듈 목록, 처리 흐름, 의존 방향, 수치, @binparse."
+icon: "sitemap"
+---
+
+코어는 20여 개 모듈로 나뉩니다. 모두 비공개이며 공개되는 것은 `flashjson::ext`와 `lib.rs`가 재수출하는 타입뿐입니다.
+
+## 모듈
+
+| 모듈 | 역할 |
+| --- | --- |
+| `lex` | 어휘 분석. 태그 문자열, 수치, 단위, 선언 추출 |
+| `parse` | 구문 분석. 선언 적용, 타입 주석, 앵커, 패치, 제너레이터 |
+| `ast` | `Node`, `NodeKind`, 타입 표현, 설정, 수식어 |
+| `check` | 타입 검사. 프로파일, 범위, 제약, 미정의 타입 판정 |
+| `ser` | 출력. JSON과 FlashJson 두 계통, 마스크 |
+| `norm` | 정규화. 반올림, Unicode, 이스케이프 방침 |
+| `num` | 임의 정밀도 `BigInt`와 10진 `Decimal` |
+| `text` | 문자열 타입 판정과 검증 |
+| `data` | 통화·단위 등 기지 데이터 |
+| `ptr` | JSON Pointer (RFC 6901) |
+| `jcs` | JSON Canonicalization Scheme (RFC 8785) |
+| `jsonbin` | `.jsonbin` 헤더와 압축 선택 |
+| `justpack` | JustPack 부호화·복호 |
+| `compress` | zstd / LZ4 / deflate |
+| `ds` | DS 프레임, CRC, Reed-Solomon |
+| `bin` | `Document`, `Runtime`, `@binparse` 표현 |
+| `hash` | SHA-256 |
+| `rng` | ChaCha20과 OS 난수 |
+| `re` | 정규식 엔진 |
+| `gens` | 제너레이터 |
+| `ext` | Extension API |
+| `error` | 오류와 경고 |
+
+## 처리 흐름
+
+```text
+텍스트
+  ↓ ext::rewrite_src        (미들웨어)
+  ↓ ext::try_parse          (애드온 파서)
+  ↓ lex → parse             (어휘 → 구문)
+  ↓ check                   (타입 검사)
+  ↓ ext::after_parse        (최적화 → 검증)
+Document
+```
+
+출력은 반대입니다. `ser`가 만든 문자열을 `ext::rewrite_out`이 통과시킵니다. 포매터가 등록되어 있으면 기본 출력보다 먼저 호출됩니다.
+
+## 의존 방향
+
+`ast`와 `error`는 어디서나 참조되지만 스스로는 아무것도 참조하지 않습니다. `ext`는 `ast`, `error`, `parse`만 봅니다. `parse`는 `ext`를 호출하지만 `ext`에서 `parse` 내부로 들어가지 않습니다. 이 한 방향성이 Extension API를 경계로 성립시킵니다.
+
+<Note>
+`check`가 `ext::has_type`을 참조하는 곳이 한 군데 있습니다. 애드온이 등록한 타입 이름을 "모르는 타입"으로 판정하지 않기 위한 예외입니다.
+</Note>
+
+## 수치
+
+정수는 `BigInt`, 소수는 `Decimal`로 유지합니다. `as_f64()`는 `f64`로 정확히 표현될 때만 `Some`을 돌려주므로 정밀도가 떨어지는 변환이 암묵적으로 일어나지 않습니다.
+
+```rust
+let n = flashjson::from_str("9007199254740993")?;
+assert_eq!(n.to_value().as_int_string().as_deref(), Some("9007199254740993"));
+assert!(n.to_value().as_f64().is_none());
+```
+
+배정도로 낮추는 것은 `.jsonbin`에 쓸 때, 명시적으로 `as f64`할 때, JCS 정규화할 때뿐입니다.
+
+## 정규화
+
+`@profile.sec`와 `@canonical.jcs`를 함께 지정했을 때만 RFC 8785가 유효합니다.
+
+1. 객체 키를 UTF-16 코드 유닛 순으로 정렬.
+2. 공백 없음.
+3. 수치를 ECMAScript `Number#toString`과 같은 표현으로.
+4. 문자열은 최소한의 이스케이프만.
+
+RFC 8785 부록 B 벡터는 `tests/spec.rs`의 `canonical_jcs_numbers`로 확인합니다.
+
+## `@binparse`
+
+읽을 때 바이너리 표현(테이프 + 블롭 + 색인)으로 낮춰 포인터 참조를 빠르게 합니다.
+
+```rust
+let doc = flashjson::parse("@binparse\n{\"a\":1}")?;
+assert!(doc.is_binary());
+let stats = doc.binary_stats().unwrap();
+```
+
+캐시에 들어가는 것은 `@binparse`가 있고 `@import`를 쓰지 않으며 제너레이터가 없는 문서뿐입니다.

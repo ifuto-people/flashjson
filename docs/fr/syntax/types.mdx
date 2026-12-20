@@ -1,0 +1,172 @@
+---
+title: "Types"
+description: "Annotations, profils, entiers, chaînes, structures, contraintes et types de domaine."
+icon: "shapes"
+---
+
+Les types s'écrivent `valeur as type`. Avec `@strict`, chaque valeur en exige un.
+
+```text
+@strict
+{"id": 1 as int32, "name": "x" as str}
+```
+
+## Profils
+
+Les types sont répartis en quatre niveaux. `@profile.core` n'autorise que les bases.
+
+| Profil | Contenu |
+| --- | --- |
+| `core` | `int8` à `int128`, flottants, `bool`, `str`, tableaux, `map`, `range` |
+| `full` | Ce qui précède plus devise, géographie, temps, couleur, identifiants |
+| `sec` | `secret`, `tainted`, `encrypted`, `signed` |
+| `ml` | `matrix`, `tensor`, `bf16`, `complex`, `quaternion`, `dual` |
+
+Utiliser un type hors du profil actif est une erreur.
+
+## Entiers
+
+```text
+int8 int16 int32 int64 int128
+uint8 uint16 uint32 uint64 uint128
+i8 i16 i32 i64 i128
+u8 u16 u32 u64 u128
+```
+
+## Flottants
+
+```text
+f16 f32 f64 f128
+bf16
+decimal<P>        // P chiffres décimaux
+```
+
+## Booléens et spéciaux
+
+```text
+bool tristate null void never any unknown option<T>
+```
+
+`tristate` accepte `true`, `false` et `null`. `never` ne contient aucune valeur.
+
+## Chaînes
+
+```text
+str string nonempty_string char ascii_char grapheme ascii cstring
+printable_string ia5_string numeric_string regex
+semver calver slug oid
+json_pointer json_path
+bcp47 iso3166_1 iso4217 e164 iban isbn issn
+hex base64 base64url base32 base58 bcd
+sha256 sha512 blake3
+uuid uuid_v4 uuid_v6 uuid_v7 ulid nanoid ksuid objectid pg_lsn
+ipv4 ipv6 ip cidr inet mac_addr mac_addr8
+url uri urn domain email jwt mime
+unix_path win_path filepath
+date time time32 time64 rfc3339 rfc3339_nano datetime
+duration interval_ym interval_ds iso8601_interval iso8601_repeat
+timezone cron geohash wkt color_hex rational
+```
+
+## Structures
+
+```text
+array<T> fixed_array<T, N> set<T> tuple<A, B>
+map<K, V> ordered_map<K, V> dict_encoded<K, V>
+object bytes byte
+bitint<N> ubitint<N> bitfield<N> flags<N>
+fixed<N> result<T, E> union<A, B>
+json_patch brand<T, "name"> byte_len<N>
+```
+
+## Contraintes
+
+Les contraintes s'enchaînent avec `and`.
+
+```text
+@strict
+25 as int32 and range<0, 120>
+```
+
+| Type | Signification |
+| --- | --- |
+| `range<lo, hi>` | Plage |
+| `len<n>` | Longueur |
+| `enum<A, B>` | Énumération |
+| `const<valeur>` | Valeur fixe |
+| `match<regex>` | Correspondance regex |
+| `starts_with<s>` / `ends_with` / `contains` | Préfixe, suffixe, sous-chaîne |
+| `multiple_of<n>` | Multiple |
+| `positive` / `negative` / `non_negative` | Signe |
+| `finite` / `even` / `odd` | Fini, parité |
+| `unique` / `sorted` / `contains_elem` | Contrôles de tableau |
+
+## Domaines numériques
+
+```text
+port timestamp_s timestamp_ms timestamp_us timestamp_ns
+lat lon probability logprob basis_points angle_rad angle_deg
+money currency nf4 int2 ternary
+```
+
+## Géographie et géométrie
+
+```text
+geopoint geojson_point geojson_polygon geojson_feature
+```
+
+## Couleur
+
+```text
+color_rgb color_rgba color_hsl color_oklch color_srgb color_linear
+```
+
+## Identifiants et codes
+
+```text
+isin lei bic_swift dicom_uid snowflake_id minkey maxkey
+ed25519_pubkey ed25519_sig merkle_root trace_id span_id
+smpte_timecode rational_fps
+```
+
+## Temps et mesure
+
+```text
+hlc_timestamp vector_clock g_counter pn_counter lww_register
+interval measurement bio_signal unit_vec3
+```
+
+## Binaire
+
+```text
+bytes byte roaring_bitmap bit_vec sparse_csr
+```
+
+## Apprentissage automatique
+
+```text
+matrix tensor sparse_coo complex complex64 complex128
+quaternion dual embedding<N>
+```
+
+## Sécurité
+
+```text
+secret tainted encrypted signed
+```
+
+`secret` et `tainted` marquent la valeur. `encrypted` et `signed` enregistrent le traitement d'une valeur ; rien n'est déchiffré ni vérifié.
+
+## Alias
+
+```text
+@type.Port = int32 and range<1, 65535>
+@strict
+8080 as Port
+```
+
+Se retire avec `@deltype.Port`.
+
+## Types inconnus
+
+Un nom de type non enregistré échoue avec « type inconnu ». Les addons peuvent en ajouter ; voir [Extension API](/fr/extensions/overview).

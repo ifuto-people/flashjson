@@ -1,0 +1,81 @@
+---
+title: "구문 전체"
+description: "읽기 순서, 일반 JSON과의 차이, 두 가지 출력."
+icon: "code"
+---
+
+FlashJson 텍스트는 선언(`@...`)을 앞에 두고 그 뒤에 값이 이어집니다. 선언이 없으면 일반 JSON으로 읽힙니다.
+
+```text
+@strict
+@profile.core
+{"a": 1 as int32}
+```
+
+## 읽기 순서
+
+1. 앞부분의 선언을 읽어 설정을 구성합니다.
+2. 나머지를 값으로 읽습니다.
+3. 타입 주석과 수식어를 평가합니다.
+4. 앵커와 패치를 적용합니다.
+
+## 일반 JSON과의 차이
+
+| 항목 | 기본 | 바꾸는 선언 |
+| --- | --- | --- |
+| 주석 | 불가 | `@allow_comments` |
+| 끝 쉼표 | 불가 | `@trailing_comma.true` |
+| 숫자 구분 `1_000` | 허용 | `@compat.json`에서 금지 |
+| 16진·2진·8진 | 허용 | `@compat.json`에서 금지 |
+| 작은따옴표 | 불가 | `@allow_single_quotes` |
+| 원시 문자열 `r"..."` | 허용 | `@compat.json`에서 금지 |
+| 여러 줄 문자열 | 허용 | `@compat.json`에서 금지 |
+| 따옴표 없는 키 | 불가 | `@allow_unquoted_keys` |
+| `NaN` / `Infinity` | 불가 | `@allow_nan` / `@allow_inf` |
+| 중복 키 | 오류 | `@duplicate_keys.overwrite` |
+| 선두 BOM | 거부 | `@encoding.utf8-strict.bom.deleteuse` |
+
+## 두 가지 출력
+
+- `to_json`은 가능한 한 일반 JSON으로 되돌립니다. 단위와 수식어는 사라집니다.
+- `to_flashjson`은 FlashJson 표현을 유지합니다. `immutable` 같은 수식어도 남습니다.
+
+```rust
+let doc = flashjson::from_str("@no-as-any\n3000ms")?;
+assert_eq!(doc.to_json()?, "3000ms");
+assert_eq!(doc.to_flashjson()?, "3000ms");
+```
+
+## 정규화
+
+`@canonical.jcs`를 붙이면 RFC 8785(JCS)로 키를 정렬하고 수치를 최단 표현으로 만듭니다. Sec 프로파일 전용입니다.
+
+```text
+@profile.sec
+@canonical.jcs
+{"b": 1, "a": 2}
+```
+
+## 선언 형태
+
+선언은 `@이름`, `@이름.값`, `@이름.값.값` 형태입니다. 일부 불리언 선언은 `.true`를 생략하면 참으로 처리됩니다.
+
+```text
+@allow_comments
+@allow_comments.false
+@max_depth.128
+@compress.zstd
+```
+
+## 여러 파일
+
+`@import`로 다른 파일을 가져옵니다. `base_dir` 기준으로 해석합니다.
+
+```text
+@import "common.json"
+{"own": 1}
+```
+
+<Warning>
+`@import`와 `@allow_env`는 외부 입력을 읽을 때 위험합니다. 둘 다 기본은 비활성입니다.
+</Warning>

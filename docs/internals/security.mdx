@@ -1,0 +1,58 @@
+---
+title: "セキュリティ"
+description: "sec プロファイルが守る範囲と、守らない範囲。"
+icon: "shield-halved"
+---
+
+`@profile.sec` は、JSON を外部から受け取るときに踏みやすい穴を塞ぐための設定群です。暗号機能ではありません。
+
+## 何を防ぐか
+
+| 脅威 | 対策 | 宣言 |
+| --- | --- | --- |
+| プロトタイプ汚染 | `__proto__` などのキーを拒否 | `@ban_proto_keys.true` |
+| 表示偽装（Trojan Source） | 双方向制御文字を拒否 | `@ban_bidi_controls.true`、`@bidi_policy.reject_all` |
+| キーの取り違え | 大文字小文字だけ違うキーを拒否 | `@key_case.insensitive_deny` |
+| 秘密値の漏洩 | ログ出力時に伏せる | `@redact_secrets`、`logmask` |
+| 署名の揺れ | RFC 8785 で正規化 | `@canonical.jcs` |
+| 不正な Unicode | 孤立サロゲートを拒否 | `@unpaired_surrogate.reject` |
+| リソース枯渇 | 深さ・長さ・展開数の上限 | `@max_depth` ほか |
+
+## 既定の挙動
+
+`@profile.sec` を付けなくても、次は既定で有効です。
+
+- 双方向制御文字をキーに使えない（値には使える）。
+- 孤立サロゲートは拒否。
+- 深さ 64、サイズ 10MiB の上限。
+- 重複キーは拒否。
+
+## ログマスク
+
+`logmask` 修飾子を付けた値は、出力時に伏せられます。
+
+```text
+@profile.sec
+@strict
+{"p": "abcdef" as str, logmask.partial<2>}
+```
+
+`partial<2>` は末尾 2 文字だけ残します。`logmask` だけなら全体を `***` にし、`logmask.hash` ならハッシュに置き換えます。
+
+## 守らない範囲
+
+- 値の暗号化。`encrypted` 型は「暗号化済みである」ことを示す型で、復号はしません。
+- 署名の検証。`signed` 型も同様に印だけです。
+- 認証。誰が送ったかは扱いません。
+- リプレイ攻撃。シーケンス番号は DS フレームにありますが、検証は呼び出し側の責任です。
+
+## 信頼境界
+
+`@allow_env` と `@import` は、外部入力を読むときに危険です。
+
+- `@allow_env` は環境変数の値を文書に埋め込みます。
+- `@import` は指定パスのファイルを読みます。`base_dir` を基準に解決しますが、信頼できない入力に対しては無効にしてください。
+
+<Warning>
+信頼できない JSON を読むときは、`@allow_env` と `@import` を許可しないでください。どちらも既定で無効です。
+</Warning>

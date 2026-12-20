@@ -1,0 +1,119 @@
+---
+title: "Rust API"
+description: "공개 함수, Document, Node, Runtime, Error."
+icon: "rust"
+---
+
+## 읽기
+
+| 함수 | 내용 |
+| --- | --- |
+| `from_str(&str)` | 문자열 읽기 |
+| `parse(&str)` | `from_str` 별칭 |
+| `parse_with(&str, &ParseOptions)` | 파일명 등 전달 |
+| `parse_bytes(&[u8], &ParseOptions)` | `.jsonbin`인지 텍스트인지 자동 판별 |
+| `parse_file(path)` | 파일 읽기 |
+
+`ParseOptions`는 `filename`과 `base_dir`를 가집니다. `@import` 해석에 씁니다.
+
+```rust
+let doc = flashjson::parse_with(
+    "@import \"common.json\"\n{\"own\": 1}",
+    &flashjson::ParseOptions {
+        filename: Some("main.json".into()),
+        base_dir: Some(".".into()),
+    },
+)?;
+```
+
+## 쓰기
+
+| 함수 | 내용 |
+| --- | --- |
+| `to_json(&Document)` | 일반 JSON |
+| `to_flashjson(&Document)` | FlashJson 표현 |
+| `to_jsonbin(&Document)` | `.jsonbin` (자동 압축) |
+| `to_jsonbin_with(&Document, u8)` | 압축 ID 지정 |
+
+`Document`에도 같은 이름의 메서드가 있습니다.
+
+```rust
+let doc = flashjson::from_str("{\"a\":1}")?;
+let text = doc.to_json()?;
+let bin = doc.to_jsonbin()?;
+```
+
+## 값
+
+`Document::to_value()`는 `Node`를 돌려줍니다. `Node`는 `NodeKind`, 타입, 수식어, span, 문서 주석을 가집니다.
+
+```rust
+let node = doc.pointer("/a").unwrap();
+assert_eq!(node.as_i64(), Some(1));
+```
+
+| 메서드 | 내용 |
+| --- | --- |
+| `as_i64()` / `as_u64()` / `as_f64()` | 수치 |
+| `as_int_string()` | 정밀도를 지킨 정수 문자열 |
+| `as_str()` | 문자열 |
+| `is_null()` | null 판정 |
+| `get_index(i)` | 배열 원소 |
+| `pointer(ptr)` | JSON Pointer |
+
+## Document
+
+| 메서드 | 내용 |
+| --- | --- |
+| `pointer(ptr)` | JSON Pointer로 꺼내기 |
+| `try_set_pointer(ptr, node)` | 쓰기 |
+| `warnings()` | 경고 목록 |
+| `is_binary()` | `@binparse` 여부 |
+| `binary_stats()` | 바이너리 표현 통계 |
+| `compress()` | 압축 ID |
+
+`binary_stats()`는 `tape_len`, `blob_len`, `indexed_objects`를 돌려줍니다.
+
+## 런타임
+
+`Runtime`은 파싱 결과를 캐시합니다. `from_str` 등은 프로세스 공통 런타임을 쓰므로 같은 입력의 두 번째 호출은 캐시에 맞습니다.
+
+```rust
+let mut rt = flashjson::Runtime::new();
+let a = rt.parse("{\"a\":1}", &Default::default())?;
+let b = rt.parse("{\"a\":1}", &Default::default())?;
+```
+
+제너레이터나 `@import`가 있는 문서는 캐시되지 않습니다.
+
+## 그 외
+
+| 함수 | 내용 |
+| --- | --- |
+| `sha256(&[u8])` / `hex32(&[u8; 32])` | 해시 |
+| `ds_encode(seq, payload, with_rs)` / `ds_decode(bytes)` | 프레임 |
+| `ds_crc16(data)` / `ds_crc32c(data)` | 프레임 CRC |
+| `Error` / `ErrorKind` / `Warning` | 오류와 경고 |
+
+## 오류
+
+`Error`는 `kind`, `message`, `line`, `column`, `offset`을 가집니다. `kind`는 10종입니다.
+
+| 종류 | 내용 |
+| --- | --- |
+| `Lex` | 어휘 오류 |
+| `Parse` | 구문 오류 |
+| `Type` | 타입 오류 |
+| `Directive` | 선언 오류 |
+| `Security` | 보안 제약 |
+| `Limit` | 상한 초과 |
+| `Assert` | `@assert` 실패 |
+| `Io` | 파일 입출력 |
+| `Binary` | `.jsonbin`과 JustPack |
+| `Ext` | 애드온 |
+
+`Display`는 `종류: 줄행열: 메시지` 형태입니다.
+
+## 재수출 타입
+
+`Config`, `EmitOpts`, `Node`, `NodeKind`, `Profile`, `Span`, `TypeExpr`, `Document`, `Runtime`, `BinaryStats`, `Error`, `ErrorKind`, `Warning`, `BigInt`, `Decimal`, `ParseOptions`.

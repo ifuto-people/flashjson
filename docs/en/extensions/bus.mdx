@@ -1,0 +1,45 @@
+---
+title: "Addon bus"
+description: "Addons exchange values over named channels."
+icon: "comments"
+---
+
+Addons can send messages over named channels. The core only relays them and does not inspect the payload.
+
+## Subscribe
+
+```rust
+api.subscribe("acme.chan", |from: &str, channel: &str, payload: &flashjson::Node| {
+    println!("{from} -> {channel}: {:?}", payload.kind);
+});
+```
+
+`subscribe` takes `&self`, so it works inside `register` or after installation.
+
+## Emit
+
+```rust
+let ping = flashjson::Node::new(
+    flashjson::NodeKind::Str("ping".into()),
+    flashjson::Span::new(0, 0),
+);
+flashjson::ext::emit("acme.json", "acme.chan", &ping)?;
+```
+
+- The first argument is the sender's addon ID. An unregistered sender fails.
+- A sender does not receive its own messages.
+- Channel names and addon IDs cannot use reserved names.
+
+## Uses
+
+- Hand a custom format from a parser to a validator in another addon.
+- Broadcast shared settings to serializers.
+- Collect an audit log in a separate addon.
+
+## Removal
+
+`uninstall` removes every subscription the addon registered.
+
+<Note>
+The bus is a synchronous in-process call. Heavy work in a subscriber blocks the caller.
+</Note>

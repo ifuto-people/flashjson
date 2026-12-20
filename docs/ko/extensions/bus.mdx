@@ -1,0 +1,45 @@
+---
+title: "애드온 간 통신"
+description: "이름 있는 버스로 애드온끼리 값을 주고받습니다."
+icon: "comments"
+---
+
+애드온은 이름 있는 채널로 메시지를 보낼 수 있습니다. 코어는 중계만 하고 내용에는 관여하지 않습니다.
+
+## 구독
+
+```rust
+api.subscribe("acme.chan", |from: &str, channel: &str, payload: &flashjson::Node| {
+    println!("{from} -> {channel}: {:?}", payload.kind);
+});
+```
+
+`subscribe`는 `&self`를 받으므로 `register` 안에서도 밖에서도 호출할 수 있습니다.
+
+## 송신
+
+```rust
+let ping = flashjson::Node::new(
+    flashjson::NodeKind::Str("ping".into()),
+    flashjson::Span::new(0, 0),
+);
+flashjson::ext::emit("acme.json", "acme.chan", &ping)?;
+```
+
+- 첫 인수는 송신 애드온 ID입니다. 미등록이면 실패합니다.
+- 자기가 구독한 채널로는 배달되지 않습니다.
+- 채널 이름과 애드온 ID는 예약된 이름을 쓸 수 없습니다.
+
+## 쓰임새
+
+- 파서가 읽은 독자 형식을 다른 애드온의 검증기로 넘깁니다.
+- 시리얼라이저가 쓰는 공유 설정을 배포합니다.
+- 감사 로그를 별도 애드온에 모읍니다.
+
+## 해제
+
+`uninstall`하면 그 애드온이 등록한 구독이 모두 빠집니다.
+
+<Note>
+버스는 같은 프로세스 안의 동기 호출입니다. 구독 측에 무거운 처리를 쓰면 호출자의 시간이 됩니다.
+</Note>

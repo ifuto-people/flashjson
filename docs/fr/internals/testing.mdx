@@ -1,0 +1,61 @@
+---
+title: "Tests"
+description: "La suite Rust et les contrôles golden entre langages."
+icon: "vial"
+---
+
+## Structure des tests
+
+| Fichier | Couverture |
+| --- | --- |
+| `tests/spec.rs` | Spécification complète : types, directives, normalisation, limites |
+| `tests/flashjson.rs` | Unités, étiquettes, ancres, patches, `.jsonbin` |
+| `tests/gen.rs` | Générateurs, aléa, cache de `@binparse` |
+| `tests/cross.rs` | Génération des fichiers golden |
+| `tests/soak.rs` | Allers-retours sur du JSON généré |
+| `tests/ext.rs` | Extension API |
+| `src/*/tests` | Tests unitaires par module |
+
+```bash
+cargo test
+```
+
+## Fichiers golden
+
+`tests/cross.rs` écrit quatre fichiers `.jsonbin` dans `target/`.
+
+| Fichier | Compression |
+| --- | --- |
+| `golden.jsonbin` | Aucune |
+| `golden.zstd.jsonbin` | zstd |
+| `golden.lz4.jsonbin` | LZ4 |
+| `golden.deflate.jsonbin` | deflate |
+
+Chaque test de langage les lit et confirme que les valeurs correspondent à la sortie Rust.
+
+```bash
+cargo test --test cross
+python libs/python/test_flashjson.py
+node libs/javascript/test.js
+go test ./libs/go
+dotnet run --project libs/csharp
+```
+
+## Conformité aux références
+
+- **RFC 8785 (JCS)** : vecteurs de l'annexe B vérifiés par `canonical_jcs_numbers`.
+- **RFC 6901 (JSON Pointer)** : `overflow_assert_depth_pointer` dans `tests/spec.rs`.
+- **CRC-16/CCITT-FALSE et CRC-32C** : `ds::tests::frame_roundtrip_and_crc`.
+- **Reed-Solomon** : 16 octets d'erreur sont corrigés, 17 échouent.
+
+## Aléa
+
+Le bloc ChaCha20 à clé et nonce nuls est comparé à la valeur connue dans `rng::tests::chacha20_zero_block`.
+
+## Ajouter un type ou une directive
+
+1. Ajoutez le profil dans `classify` dans `src/check.rs`.
+2. Ajoutez l'évaluation dans `apply_name`.
+3. Ajoutez un cas qui passe et un qui échoue dans `tests/spec.rs`.
+
+Quand la disposition de `.jsonbin` change, régénérez les fichiers golden et mettez à jour chaque test de langage. Conservez les fichiers golden existants ; ajoutez-en de nouveaux pour que l'ancien format reste une base de compatibilité.

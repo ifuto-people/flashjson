@@ -1,0 +1,58 @@
+---
+title: "Sicurezza"
+description: "Cosa copre il profilo sec e cosa no."
+icon: "shield-halved"
+---
+
+`@profile.sec` chiude i buchi tipici quando il JSON arriva da fuori. Non è crittografia.
+
+## Cosa impedisce
+
+| Minaccia | Mitigazione | Direttiva |
+| --- | --- | --- |
+| Inquinamento del prototipo | Rifiuta `__proto__` e simili | `@ban_proto_keys.true` |
+| Trojan Source | Rifiuta controlli bidirezionali | `@ban_bidi_controls.true`, `@bidi_policy.reject_all` |
+| Confusione tra chiavi | Rifiuta chiavi diverse solo per maiuscole | `@key_case.insensitive_deny` |
+| Fuga di segreti | Maschera in output | `@redact_secrets`, `logmask` |
+| Deriva delle firme | Normalizza con RFC 8785 | `@canonical.jcs` |
+| Unicode non valido | Rifiuta surrogati isolati | `@unpaired_surrogate.reject` |
+| Esaurimento risorse | Limiti di profondità e lunghezza | `@max_depth` e altri |
+
+## Predefiniti senza profilo
+
+Questi sono attivi anche senza `@profile.sec`.
+
+- I controlli bidirezionali non si possono usare nelle chiavi (nei valori sì).
+- I surrogati isolati sono rifiutati.
+- Profondità 64 e dimensione 10MiB.
+- Le chiavi duplicate sono rifiutate.
+
+## Maschera di log
+
+Un valore marcato `logmask` è mascherato in output.
+
+```text
+@profile.sec
+@strict
+{"p": "abcdef" as str, logmask.partial<2>}
+```
+
+`partial<2>` conserva gli ultimi due caratteri. `logmask` nudo maschera tutto come `***`; `logmask.hash` sostituisce con un hash.
+
+## Fuori ambito
+
+- Cifrare i valori. Il tipo `encrypted` marca un valore; nulla viene decifrato.
+- Verificare firme. Anche `signed` è un marcatore.
+- Autenticazione. Nulla traccia chi ha inviato un documento.
+- Protezione dal replay. I frame DS portano un numero di sequenza, ma la validazione spetta al chiamante.
+
+## Confini di fiducia
+
+`@allow_env` e `@import` sono pericolosi con input non fidato.
+
+- `@allow_env` incorpora valori d'ambiente nel documento.
+- `@import` legge un file risolto rispetto a `base_dir`.
+
+<Warning>
+Non abilitare `@allow_env` o `@import` per JSON che non hai prodotto tu. Entrambi sono disattivati per impostazione predefinita.
+</Warning>

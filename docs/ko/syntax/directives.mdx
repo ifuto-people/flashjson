@@ -1,0 +1,156 @@
+---
+title: "선언 목록"
+description: "앞부분에 쓰는 @ 선언 전부."
+icon: "sliders"
+---
+
+선언은 `@이름` 또는 `@이름.값` 형태로 값 앞에 둡니다. 같은 종류를 여러 번 쓰면 뒤가 이깁니다.
+
+## 모드
+
+| 선언 | 효과 |
+| --- | --- |
+| `@strict` | 모든 값에 타입 주석 요구 |
+| `@no-as-any` | `as any` 금지 |
+| `@warn_only` | 오류를 경고로 낮춤 |
+| `@binparse` | 읽을 때 바이너리 표현으로 낮춤 |
+| `@strict_interop` | 상호운용용 엄격 설정 묶음 (Sec) |
+| `@compat.json` | 일반 JSON만 허용 |
+| `@compat.json5` | JSON5 상당 허용 |
+| `@profile.core` | 기본 타입만 |
+| `@profile.full` | 전부 (기본) |
+| `@profile.sec` | 보안 선언과 타입 |
+| `@profile.ml` | 행렬·텐서 타입 |
+
+## 어휘
+
+| 선언 | 기본 | 효과 |
+| --- | --- | --- |
+| `@allow_comments` | 불가 | `//`와 `/* */` 허용 |
+| `@deny_comments` | - | 주석을 다시 불가로 |
+| `@allow_multiline_str` | 허용 | 여러 줄 문자열 |
+| `@allow_raw_str` | 허용 | `r"..."` |
+| `@allow_num_sep` | 허용 | `1_000` |
+| `@allow_hex_bin_oct` | 허용 | `0xFF`, `0b1010`, `0o10` |
+| `@allow_unquoted_keys` | 불가 | `{a: 1}` |
+| `@allow_single_quotes` | 불가 | `'...'` |
+| `@allow_nan` | 불가 | `NaN` |
+| `@allow_inf` | 불가 | `Infinity` |
+| `@normalize_neg_zero` | 불가 | `-0`을 `0`으로 |
+| `@trailing_comma.true` | 불가 | 끝 쉼표 |
+
+## 수치와 타입
+
+| 선언 | 값 |
+| --- | --- |
+| `@overflow.reject` | 범위 밖은 오류(기본) |
+| `@overflow.clamp` | 범위 안으로 |
+| `@overflow.promote` | 승격 |
+| `@overflow.wrap` | 순환 |
+| `@rounding.half-up` | 사사오입 |
+| `@rounding.half-even` | 은행 반올림 |
+| `@rounding.ceil` / `floor` / `reject` | 올림·내림·거부 |
+| `@endian.little` / `big` | 바이너리 바이트 순서 |
+| `@target_arch.64bit` / `32bit` / `wasm` | 타입 폭 기준 |
+| `@units.strict` | 모르는 단위 거부 |
+
+## 문자열과 Unicode
+
+| 선언 | 값 |
+| --- | --- |
+| `@encoding.utf8` | 기본 |
+| `@encoding.utf8-strict` | 잘못된 UTF-8 거부 |
+| `@encoding.utf8-strict.bom.reject` | BOM 거부 |
+| `@encoding.utf8-strict.bom.deleteuse` | BOM 삭제 후 읽기 |
+| `@encoding.utf8-printable` | 제어 문자 거부 |
+| `@encoding.ascii` | ASCII만 |
+| `@unicode_norm.off` / `nfc` / `nfd` / `nfkc` | 정규화 |
+| `@escape_policy.canonical_decode` | 최소 이스케이프 |
+| `@escape_policy.no_redundant` | 불필요한 이스케이프 제거 |
+
+## 키와 중복
+
+| 선언 | 값 |
+| --- | --- |
+| `@duplicate_keys.deny` | 오류(기본) |
+| `@duplicate_keys.overwrite` | 뒤가 이김 |
+| `@duplicate_keys.firstkey` | 앞이 이김 |
+| `@key_case.sensitive` | 기본 |
+| `@key_case.insensitive_deny` | 대소문자만 다른 키 거부 (Sec) |
+
+## 제한
+
+| 선언 | 기본 |
+| --- | --- |
+| `@max_depth` | 64 (`off`로 무제한) |
+| `@max_size` | 10MiB (`off`로 무제한) |
+| `@max_array_len` | 무제한 |
+| `@max_string_len` | 무제한 |
+| `@max_anchor_depth` | 4 |
+| `@max_alias_expansions` | 128 |
+| `@max_range_elems` | 65536 |
+
+## 보안 (`@profile.sec` 필요)
+
+| 선언 | 효과 |
+| --- | --- |
+| `@ban_proto_keys.true` | `__proto__` 같은 키 거부 |
+| `@ban_bidi_controls.true` | 양방향 제어 문자 거부 |
+| `@bidi_policy.keys_only` | 키만 거부(기본) |
+| `@bidi_policy.reject_all` | 값 안쪽까지 거부 |
+| `@bidi_policy.allow` | 거부하지 않음 |
+| `@redact_secrets` | 로그용으로 비밀값 가림 |
+| `@canonical.jcs` | RFC 8785 정규화 |
+| `@unpaired_surrogate.reject` | 고립 서로게이트 거부 |
+| `@unpaired_surrogate.replace_fffd` | U+FFFD로 치환 |
+| `@map_semantics.isolated` / `host_object` | 맵 의미론 |
+| `@require.container_types.true` | 컨테이너 타입 필수 |
+| `@require.explicit_null.true` | null 명시 필수 |
+
+## 구조와 파일
+
+| 선언 | 효과 |
+| --- | --- |
+| `@type.NAME = 타입` | 타입 별칭 |
+| `@deltype.NAME` | 별칭 삭제 |
+| `@import "file.json"` | 다른 파일 포함 |
+| `@version.1.2.3` | 문서 버전 |
+| `@language.ko` | 문서 언어 |
+| `@stream.ndjson` | 줄 단위 JSON으로 읽기 |
+| `@stream.json_seq` | RFC 7464 시퀀스 |
+| `@diff` + `patch` | 패치 적용 |
+| `@assert(식)` | 컨테이너 안에서 단언 |
+
+## 바이너리와 실행
+
+| 선언 | 효과 |
+| --- | --- |
+| `@binparse` | 읽을 때 바이너리 표현으로 |
+| `@compress.auto` | 세 방식을 시도해 최단(기본) |
+| `@compress.none` / `zstd` / `lz4` / `deflate` | 고정 |
+| `@can_immutable` | `immutable` 수식어 허용 |
+| `@zero_copy` | 가능한 범위에서 복사 회피 |
+| `@allow_env` | `$env("NAME")` 허용 |
+
+## 컨테이너 안의 선언
+
+`@brc.*`는 객체나 배열 안에서 바로 뒤 요소에 수식어를 한꺼번에 붙입니다.
+
+```text
+@strict
+{
+@brc.as.int32
+"a": 1, "b": 2
+}
+```
+
+| 선언 | 효과 |
+| --- | --- |
+| `@brc.as.타입` | 다음 요소에 타입 |
+| `@brc.immutable` / `deimmutable` | 불변 지정·해제 |
+| `@brc.logmask` | 로그 마스크 (Sec) |
+| `@brc.derct` | 이후 요소에서 해제 |
+| `@brc.closed` | 모르는 키 거부 |
+| `@brc.unique` | 중복 거부 |
+| `@brc.ordered` | 순서 유지 |
+| `@brc.sorted` / `.asc` / `.desc` | 정렬 요구 |

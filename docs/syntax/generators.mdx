@@ -1,0 +1,63 @@
+---
+title: "ジェネレータ"
+description: "値をその場で生成する ; 付きの式。"
+icon: "wand-magic-sparkles"
+---
+
+`;名前(...)` の形で、値を生成できます。生成は読み込み時に行われます。
+
+```text
+{"id": ;uuid(), "at": ;now()}
+```
+
+## 一覧
+
+| 式 | 内容 |
+| --- | --- |
+| `;random(...)` | 乱数 |
+| `;pick(...)` / `;choice(...)` | 候補から選択 |
+| `;uuid()` | UUID v4 |
+| `;ulid()` | ULID |
+| `;nanoid()` | 短い ID |
+| `;hex(n)` | 十六進のバイト列 |
+| `;base64(n)` | Base64 のバイト列 |
+| `;bytes(n)` | バイト配列 |
+| `;bool()` / `;coin()` | 真偽値 |
+| `;roll(...)` | ダイス |
+| `;now()` | 現在時刻 |
+| `;upper(s)` / `;lower(s)` / `;trim(s)` | 文字列変換 |
+| `;len(x)` | 長さ |
+| `;concat(...)` | 連結 |
+| `;repeat(s, n)` | 繰り返し |
+| `;join(xs, sep)` | 結合 |
+| `;substr(s, start, len)` | 部分文字列 |
+| `;replace(s, from, to)` | 置換 |
+| `;clamp(x, lo, hi)` | 範囲内に収める |
+| `;abs(x)` | 絶対値 |
+| `;min(...)` / `;max(...)` | 最小・最大 |
+| `;sum(...)` | 合計 |
+| `;floor(x)` / `;ceil(x)` | 切り捨て・切り上げ |
+| `;pow(x, n)` | 累乗 |
+| `;sha256(x)` | ハッシュ |
+| `;env(NAME)` | 環境変数 |
+
+## 時刻の書式
+
+`;now()` は書式を指定できます。
+
+```text
+{"s": ;now(s), "ms": ;now(ms), "us": ;now(us)}
+{"rfc": ;now(rfc3339), "rfcms": ;now(rfc3339ms), "date": ;now(date)}
+```
+
+## 乱数の再現性
+
+`;random` などは種を指定できます。種を固定すると同じ結果になります。
+
+```text
+{"n": ;random(seed=42, 1..=100)}
+```
+
+## キャッシュとの関係
+
+ジェネレータを含む文書は volatile として扱われ、`@binparse` のキャッシュ対象から外れます。同じ入力でも毎回結果が変わりうるためです。

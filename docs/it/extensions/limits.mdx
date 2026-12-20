@@ -1,0 +1,46 @@
+---
+title: "Limiti e divieti"
+description: "Cosa un addon non può raggiungere e quali invarianti rispettare."
+icon: "ban"
+---
+
+La Extension API è il confine che tiene intatto il nucleo. Queste cose sono rifiutate.
+
+| Vietato | Motivo |
+| --- | --- |
+| Riscrivere gli interni del nucleo | Proteggere il nucleo |
+| Toccare la memoria interna | Stabilità |
+| Raggiungere funzioni private | Compatibilità di versione |
+| Cambiare l'avviso di licenza | Tutela dei diritti |
+| Sostituire la Extension API stessa | Stabilità dell'API |
+
+## Limiti strutturali
+
+- Sono raggiungibili solo i tipi e le funzioni esportati da `ext`. Gli altri moduli del nucleo non sono `pub`.
+- Il registro vive dentro `OnceLock<Mutex<...>>` e non può essere scambiato dall'esterno.
+- `ext::LICENSE` è una `const` e non cambia a runtime.
+- `install` rifiuta gli ID riservati.
+
+## ID riservati
+
+Questi ID e ogni ID che inizia con essi non sono disponibili.
+
+- `flashjson`
+- `core`
+- `ext`
+
+Usarne uno fallisce con `ErrorKind::Ext`. Anche `uninstall` li rifiuta.
+
+## Versionamento
+
+`ext::api_version()` restituisce attualmente `1`. `ext::CORE_VERSION` è la versione del crate.
+
+La versione dell'API sale quando la superficie cambia. Controllala nel tuo addon.
+
+## Thread
+
+Gli addon devono essere `Send + Sync + 'static`. La disinstallazione riesce solo quando nulla dipende dall'addon.
+
+## Rapporto con il nucleo
+
+Il nucleo chiama gli addon, ma un addon non conserva stato del nucleo. Riceve `Node`, `ParseOptions`, `EmitOpts` ed `Error`, tutti per valore o riferimento. Il lock del registro è rilasciato durante la chiamata, quindi chiamare un altro addon dall'interno non causa deadlock.

@@ -1,0 +1,82 @@
+---
+title: ".jsonbin"
+description: "Intestazione FJSN, ID di compressione, profili, lettura e scrittura."
+icon: "binary"
+---
+
+`.jsonbin` è la forma binaria. È un'intestazione di 16 byte seguita da una carica JustPack compressa. L'unica estensione è `.jsonbin`.
+
+## Intestazione
+
+```text
+offset  size  campo
+0       4     magic "FJSN"
+4       1     version (1)
+5       1     flags
+6       1     compression id
+7       1     profile (4 bit bassi) | layout (4 bit alti)
+8       8     uncompressed length (u64, little endian)
+16      ...   payload
+```
+
+### ID di compressione
+
+| ID | Metodo |
+| --- | --- |
+| `0` | Nessuna |
+| `1` | zstd (raw block) |
+| `2` | LZ4 (block) |
+| `3` | deflate (raw) |
+
+`@compress.auto` (predefinito) prova tutti e tre e tiene il più corto. `@compress.none`, `.zstd`, `.lz4` e `.deflate` ne fissano uno.
+
+### Flag
+
+Oggi si usa solo il bit 0, che indica se la carica è compressa.
+
+### Profilo
+
+I 4 bit bassi contengono il profilo (`0` core, `1` sec, `2` ml, `3` full). I 4 bit alti contengono la versione del layout, attualmente `2`.
+
+## Scrittura
+
+```rust
+let doc = flashjson::from_str("{\"a\":1}")?;
+let bytes = flashjson::to_jsonbin(&doc)?;
+assert_eq!(&bytes[..4], b"FJSN");
+```
+
+Compressione fissata:
+
+```rust
+let bytes = flashjson::to_jsonbin_with(&doc, 1)?; // zstd
+assert_eq!(bytes[6], 1);
+```
+
+## Lettura
+
+```rust
+let doc = flashjson::parse_bytes(&bytes, &flashjson::ParseOptions::default())?;
+```
+
+`parse_bytes` controlla i primi quattro byte. Se non sono `FJSN`, l'input viene letto come testo UTF-8.
+
+## Limiti
+
+La lunghezza decompressa è limitata a 64MiB. Una discrepanza tra intestazione e carica è un errore.
+
+<Warning>
+La lettura di `.jsonbin` ricostruisce testo FlashJson e lo analizza di nuovo. Mantieni `@max_depth` e gli altri limiti per input non fidato.
+</Warning>
+
+## Cosa si perde
+
+`.jsonbin` porta solo valori. Si perdono:
+
+- Annotazioni di tipo (`as int32`)
+- Unità (il `ms` in `3000ms`)
+- Modificatori (`immutable`, `logmask`)
+- Commenti di documentazione
+- Cifre decimali (i valori diventano double)
+
+Usa `to_flashjson` quando serve un ciclo senza perdite.

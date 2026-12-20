@@ -1,0 +1,41 @@
+---
+title: "エディタ"
+description: "VS Code 拡張の機能と入れ方。"
+icon: "window-maximize"
+---
+
+`.json` と `.jsonbin` を扱う VS Code 拡張があります。ソースは `editors/vscode/` です。
+
+## 機能
+
+| 機能 | 内容 |
+| --- | --- |
+| 強調表示 | コメント、宣言、ジェネレータ、タグ付き文字列、単位、アンカー、`as` |
+| 診断 | 入力中に解析し、エラーをその場で表示 |
+| 整形 | `FlashJson: Format document` で JSON に整形 |
+| `.jsonbin` の展開 | 開くとプレビューでデコード結果を表示 |
+| コマンド | `FlashJson: Open .jsonbin as text` |
+
+## 入れ方
+
+リポジトリの VSIX から入れます。
+
+```bash
+code --install-extension editors/vscode/flashjson-1.0.1.vsix
+```
+
+コマンドパレットの「拡張機能: VSIX からのインストール」でも同じです。
+
+## 仕組み
+
+拡張は `libs/javascript/flashjson.js` のコピーを `vendor/` に同梱しています。リポジトリの外に置いても動くようにするためです。
+
+## 制限
+
+- 型注釈の検査はしません。JavaScript 実装に型評価がないためです。
+- `.jsonbin` の書き出しはしません。読み取りだけです。
+- Marketplace への公開はしていません。VSIX の配布のみです。
+
+## 他のエディタ
+
+TextMate 文法（`editors/vscode/syntaxes/flashjson.tmLanguage.json`）は他のエディタでも使えます。Sublime Text、Atom 系、Neovim の `nvim-treesitter` などに流用できます。

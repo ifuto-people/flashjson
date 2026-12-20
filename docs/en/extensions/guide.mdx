@@ -1,0 +1,166 @@
+---
+title: "Writing an addon"
+description: "Middleware, validators, formatters, serializers, and error handlers."
+icon: "book-open"
+---
+
+## Middleware
+
+Middleware hooks the read and write paths. `read` receives the raw text and either replaces it or passes it through.
+
+```rust
+use flashjson::ext::{MwAction, MwFn, MwInput};
+use flashjson::Error;
+
+struct StripBom;
+
+impl MwFn for StripBom {
+    fn read(&self, input: MwInput<'_>) -> Result<MwAction, Error> {
+        match input.src.strip_prefix('\u{FEFF}') {
+            Some(rest) => Ok(MwAction::Replace(rest.to_string())),
+            None => Ok(MwAction::Continue),
+        }
+    }
+
+    fn write(&self, text: &str) -> Result<String, Error> {
+        Ok(text.to_string())
+    }
+}
+```
+
+`write` sees the formatted output and can rewrite it.
+
+## Parser
+
+A parser inspects the input and returns `Some` when it recognises the format.
+
+```rust
+api.parser_fn(
+    |src| src.starts_with("%%echo "),
+    |src, _| {
+        let rest = src.trim_start_matches("%%echo ").trim();
+        Ok(flashjson::Node::new(
+            flashjson::NodeKind::Str(rest.to_string()),
+            flashjson::Span::new(0, rest.len() as u32),
+        ))
+    },
+);
+```
+
+## Validator
+
+Validators run after parsing, in registration order.
+
+```rust
+api.validator(|node: &flashjson::Node| {
+    if matches!(node.kind, flashjson::NodeKind::Array(_)) {
+        return Err(flashjson::Error::bare(
+            flashjson::ErrorKind::Ext,
+            "arrays are not allowed",
+        ));
+    }
+    Ok(())
+});
+```
+
+## Formatter
+
+Naming a built-in formatter replaces the standard output.
+
+```rust
+api.formatter("json", |node: &flashjson::Node, _: &flashjson::EmitOpts| {
+    Ok("/* custom */ null".to_string())
+});
+```
+
+## Query
+
+```rust
+api.query("pick", |node: &flashjson::Node, expr: &str| {
+    if let flashjson::NodeKind::Object(es) = &node.kind {
+        if let Some((_, v)) = es.iter().find(|(k, _)| k == expr) {
+            return Ok(v.clone());
+        }
+    }
+    Err(flashjson::Error::bare(flashjson::ErrorKind::Ext, "no such key"))
+});
+```
+
+## Converter
+
+```rust
+api.converter("lines", |node: &flashjson::Node, _: &str| match &node.kind {
+    flashjson::NodeKind::Str(s) => Ok(s.as_bytes().to_vec()),
+    _ => Err(flashjson::Error::bare(flashjson::ErrorKind::Ext, "string required")),
+});
+```
+
+## Serializer
+
+`SerFn` implements both directions.
+
+```rust
+struct BlobSer;
+
+impl flashjson::ext::SerFn for BlobSer {
+    fn encode(&self, node: &flashjson::Node) -> Result<Vec<u8>, flashjson::Error> {
+        match &node.kind {
+            flashjson::NodeKind::Str(s) => {
+                let mut out = b"BLOB".to_vec();
+                out.extend_from_slice(s.as_bytes());
+                Ok(out)
+            }
+            _ => Err(flashjson::Error::bare(
+                flashjson::ErrorKind::Ext,
+                "string required",
+            )),
+        }
+    }
+
+    fn decode(&self, bytes: &[u8]) -> Result<flashjson::Node, flashjson::Error> {
+        if !bytes.starts_with(b"BLOB") {
+            return Err(flashjson::Error::bare(
+                flashjson::ErrorKind::Ext,
+                "not a BLOB",
+            ));
+        }
+        let s = std::str::from_utf8(&bytes[4..]).unwrap();
+        Ok(flashjson::Node::new(
+            flashjson::NodeKind::Str(s.into()),
+            flashjson::Span::new(0, 0),
+        ))
+    }
+}
+```
+
+## Optimizer
+
+Optimizers rewrite the tree right after parsing, before validators run.
+
+```rust
+api.optimizer(|node: &mut flashjson::Node| {
+    if let flashjson::NodeKind::Str(s) = &node.kind {
+        let t = s.trim().to_string();
+        node.kind = flashjson::NodeKind::Str(t);
+    }
+    Ok(())
+});
+```
+
+## Error handler
+
+Error handlers rewrite errors raised inside addons. Changing the kind away from `Ext` makes the core treat it as its own.
+
+```rust
+api.error_handler(|e: flashjson::Error| {
+    if e.message.contains("arrays are not allowed") {
+        flashjson::Error::bare(flashjson::ErrorKind::Ext, "array.denied")
+    } else {
+        e
+    }
+});
+```
+
+## Order
+
+Addons run in installation order. Parsers are tried in order and the first whose `sniff` returns true wins. Validators and optimizers run for every addon in order.

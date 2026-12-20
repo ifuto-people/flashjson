@@ -1,0 +1,57 @@
+---
+title: "설치"
+description: "레지스트리, 리포지토리, VS Code."
+icon: "download"
+---
+
+## 패키지 레지스트리
+
+```bash
+cargo add flashjson
+pip install flashjson
+npm install flashjson
+```
+
+Rust는 의존 크레이트가 없습니다. `rust-version = "1.85"`, edition은 2024입니다.
+
+## 리포지토리에서
+
+```bash
+git clone https://github.com/ifuto-people/flashjson.git
+cd flashjson
+cargo test
+```
+
+## 언어별 추가
+
+| 언어 | 추가 절차 |
+| --- | --- |
+| Python | 없음 (`flashjson.py` 단일 파일) |
+| JavaScript | 없음 (Node.js 18 이상) |
+| Go | `libs/go`를 `go test ./...`로 확인 |
+| C# | `dotnet run --project libs/csharp` |
+| C / C++ | `libs/c/`, `libs/cpp/`를 직접 인클루드 |
+| Java | `libs/java/FlashJson.java`를 `javac` |
+| PHP | `libs/php/flashjson.php`를 `require` |
+| Swift | `swift build --package-path libs/swift` |
+
+## VS Code
+
+`.json` 강조 표시, 진단, 정형, `.jsonbin` 전개를 하는 확장이 있습니다.
+
+```bash
+code --install-extension editors/vscode/flashjson-1.0.1.vsix
+```
+
+## 빌드 시 주의
+
+Windows에서는 `unsafe`를 금지하고 OS 난수 취득 한 곳만 예외로 둡니다. 그 외 플랫폼은 `unsafe`를 완전히 금지합니다. C FFI로 임베드하려면 이 제약에 걸립니다.
+
+## 확인
+
+```bash
+cargo test
+cargo test --test cross
+```
+
+`cross`가 `target/`에 golden 파일을 기록합니다. 각 언어 테스트가 그것을 읽습니다.

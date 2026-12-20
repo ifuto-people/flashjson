@@ -19,51 +19,370 @@
       {
         "language": "ja",
         "groups": [
-          { "group": "はじめに", "icon": "rocket", "pages": ["index"] },
-          { "group": "仕様", "icon": "book", "pages": ["syntax", "binary", "api", "internals"] }
+          {
+            "group": "はじめに",
+            "icon": "rocket",
+            "pages": [
+              "index",
+              "quickstart",
+              "install"
+            ]
+          },
+          {
+            "group": "構文",
+            "icon": "code",
+            "pages": [
+              "syntax/overview",
+              "syntax/literals",
+              "syntax/directives",
+              "syntax/types",
+              "syntax/anchors",
+              "syntax/generators"
+            ]
+          },
+          {
+            "group": "バイナリ形式",
+            "icon": "binary",
+            "pages": [
+              "binary/jsonbin",
+              "binary/justpack",
+              "binary/frames"
+            ]
+          },
+          {
+            "group": "API",
+            "icon": "square-terminal",
+            "pages": [
+              "api/rust",
+              "api/python",
+              "api/javascript",
+              "api/other"
+            ]
+          },
+          {
+            "group": "Extension API",
+            "icon": "puzzle-piece",
+            "pages": [
+              "extensions/overview",
+              "extensions/guide",
+              "extensions/bus",
+              "extensions/limits"
+            ]
+          },
+          {
+            "group": "内部構成",
+            "icon": "sitemap",
+            "pages": [
+              "internals/overview",
+              "internals/compression",
+              "internals/security",
+              "internals/testing"
+            ]
+          },
+          {
+            "group": "その他",
+            "icon": "circle-info",
+            "pages": [
+              "editors",
+              "license",
+              "faq"
+            ]
+          }
         ]
       },
       {
         "language": "en",
         "groups": [
-          { "group": "Getting started", "icon": "rocket", "pages": ["en/index"] },
           {
-            "group": "Specification",
-            "icon": "book",
-            "pages": ["en/syntax", "en/binary", "en/api", "en/internals"]
+            "group": "Getting started",
+            "icon": "rocket",
+            "pages": [
+              "en/index",
+              "en/quickstart",
+              "en/install"
+            ]
+          },
+          {
+            "group": "Syntax",
+            "icon": "code",
+            "pages": [
+              "en/syntax/overview",
+              "en/syntax/literals",
+              "en/syntax/directives",
+              "en/syntax/types",
+              "en/syntax/anchors",
+              "en/syntax/generators"
+            ]
+          },
+          {
+            "group": "Binary format",
+            "icon": "binary",
+            "pages": [
+              "en/binary/jsonbin",
+              "en/binary/justpack",
+              "en/binary/frames"
+            ]
+          },
+          {
+            "group": "API",
+            "icon": "square-terminal",
+            "pages": [
+              "en/api/rust",
+              "en/api/python",
+              "en/api/javascript",
+              "en/api/other"
+            ]
+          },
+          {
+            "group": "Extension API",
+            "icon": "puzzle-piece",
+            "pages": [
+              "en/extensions/overview",
+              "en/extensions/guide",
+              "en/extensions/bus",
+              "en/extensions/limits"
+            ]
+          },
+          {
+            "group": "Internals",
+            "icon": "sitemap",
+            "pages": [
+              "en/internals/overview",
+              "en/internals/compression",
+              "en/internals/security",
+              "en/internals/testing"
+            ]
+          },
+          {
+            "group": "More",
+            "icon": "circle-info",
+            "pages": [
+              "en/editors",
+              "en/license",
+              "en/faq"
+            ]
           }
         ]
       },
       {
         "language": "ko",
         "groups": [
-          { "group": "시작하기", "icon": "rocket", "pages": ["ko/index"] },
           {
-            "group": "사양",
-            "icon": "book",
-            "pages": ["ko/syntax", "ko/binary", "ko/api", "ko/internals"]
+            "group": "시작하기",
+            "icon": "rocket",
+            "pages": [
+              "ko/index",
+              "ko/quickstart",
+              "ko/install"
+            ]
+          },
+          {
+            "group": "구문",
+            "icon": "code",
+            "pages": [
+              "ko/syntax/overview",
+              "ko/syntax/literals",
+              "ko/syntax/directives",
+              "ko/syntax/types",
+              "ko/syntax/anchors",
+              "ko/syntax/generators"
+            ]
+          },
+          {
+            "group": "바이너리 형식",
+            "icon": "binary",
+            "pages": [
+              "ko/binary/jsonbin",
+              "ko/binary/justpack",
+              "ko/binary/frames"
+            ]
+          },
+          {
+            "group": "API",
+            "icon": "square-terminal",
+            "pages": [
+              "ko/api/rust",
+              "ko/api/python",
+              "ko/api/javascript",
+              "ko/api/other"
+            ]
+          },
+          {
+            "group": "Extension API",
+            "icon": "puzzle-piece",
+            "pages": [
+              "ko/extensions/overview",
+              "ko/extensions/guide",
+              "ko/extensions/bus",
+              "ko/extensions/limits"
+            ]
+          },
+          {
+            "group": "내부 구조",
+            "icon": "sitemap",
+            "pages": [
+              "ko/internals/overview",
+              "ko/internals/compression",
+              "ko/internals/security",
+              "ko/internals/testing"
+            ]
+          },
+          {
+            "group": "기타",
+            "icon": "circle-info",
+            "pages": [
+              "ko/editors",
+              "ko/license",
+              "ko/faq"
+            ]
           }
         ]
       },
       {
         "language": "it",
         "groups": [
-          { "group": "Per iniziare", "icon": "rocket", "pages": ["it/index"] },
           {
-            "group": "Specifica",
-            "icon": "book",
-            "pages": ["it/syntax", "it/binary", "it/api", "it/internals"]
+            "group": "Per iniziare",
+            "icon": "rocket",
+            "pages": [
+              "it/index",
+              "it/quickstart",
+              "it/install"
+            ]
+          },
+          {
+            "group": "Sintassi",
+            "icon": "code",
+            "pages": [
+              "it/syntax/overview",
+              "it/syntax/literals",
+              "it/syntax/directives",
+              "it/syntax/types",
+              "it/syntax/anchors",
+              "it/syntax/generators"
+            ]
+          },
+          {
+            "group": "Formato binario",
+            "icon": "binary",
+            "pages": [
+              "it/binary/jsonbin",
+              "it/binary/justpack",
+              "it/binary/frames"
+            ]
+          },
+          {
+            "group": "API",
+            "icon": "square-terminal",
+            "pages": [
+              "it/api/rust",
+              "it/api/python",
+              "it/api/javascript",
+              "it/api/other"
+            ]
+          },
+          {
+            "group": "Extension API",
+            "icon": "puzzle-piece",
+            "pages": [
+              "it/extensions/overview",
+              "it/extensions/guide",
+              "it/extensions/bus",
+              "it/extensions/limits"
+            ]
+          },
+          {
+            "group": "Interni",
+            "icon": "sitemap",
+            "pages": [
+              "it/internals/overview",
+              "it/internals/compression",
+              "it/internals/security",
+              "it/internals/testing"
+            ]
+          },
+          {
+            "group": "Altro",
+            "icon": "circle-info",
+            "pages": [
+              "it/editors",
+              "it/license",
+              "it/faq"
+            ]
           }
         ]
       },
       {
         "language": "fr",
         "groups": [
-          { "group": "Démarrage", "icon": "rocket", "pages": ["fr/index"] },
           {
-            "group": "Spécification",
-            "icon": "book",
-            "pages": ["fr/syntax", "fr/binary", "fr/api", "fr/internals"]
+            "group": "Démarrage",
+            "icon": "rocket",
+            "pages": [
+              "fr/index",
+              "fr/quickstart",
+              "fr/install"
+            ]
+          },
+          {
+            "group": "Syntaxe",
+            "icon": "code",
+            "pages": [
+              "fr/syntax/overview",
+              "fr/syntax/literals",
+              "fr/syntax/directives",
+              "fr/syntax/types",
+              "fr/syntax/anchors",
+              "fr/syntax/generators"
+            ]
+          },
+          {
+            "group": "Format binaire",
+            "icon": "binary",
+            "pages": [
+              "fr/binary/jsonbin",
+              "fr/binary/justpack",
+              "fr/binary/frames"
+            ]
+          },
+          {
+            "group": "API",
+            "icon": "square-terminal",
+            "pages": [
+              "fr/api/rust",
+              "fr/api/python",
+              "fr/api/javascript",
+              "fr/api/other"
+            ]
+          },
+          {
+            "group": "Extension API",
+            "icon": "puzzle-piece",
+            "pages": [
+              "fr/extensions/overview",
+              "fr/extensions/guide",
+              "fr/extensions/bus",
+              "fr/extensions/limits"
+            ]
+          },
+          {
+            "group": "Interne",
+            "icon": "sitemap",
+            "pages": [
+              "fr/internals/overview",
+              "fr/internals/compression",
+              "fr/internals/security",
+              "fr/internals/testing"
+            ]
+          },
+          {
+            "group": "Autre",
+            "icon": "circle-info",
+            "pages": [
+              "fr/editors",
+              "fr/license",
+              "fr/faq"
+            ]
           }
         ]
       }

@@ -1,0 +1,49 @@
+---
+title: "FAQ"
+description: "Questions fréquentes."
+icon: "circle-question"
+---
+
+## Puis-je l'utiliser comme du JSON ordinaire ?
+
+Oui. Sans directive, il est lu comme du JSON ordinaire. Commentaires et virgules finales sont désactivés par défaut, donc la surface acceptée reste dans le JSON ordinaire.
+
+## Pourquoi seulement `.json` et `.jsonbin` ?
+
+Chaque extension en plus signifie plus de configuration pour les éditeurs et la CI. Le contenu FlashJson enregistré en `.json` s'analyse quand même avec les outils JSON existants là où c'est du JSON valide, ce qui limite les collisions.
+
+## Les types fonctionnent-ils en Python ou JavaScript ?
+
+Non. Les annotations de type sont ignorées et seule la valeur est renvoyée. Utilisez la build Rust quand il faut vérifier les types.
+
+## Qu'est-ce qui rend `.jsonbin` rapide ?
+
+Pas de réanalyse du texte. Les noms de clés tiennent sur six bits par caractère et les suites d'entiers utilisent le codage delta. La compression se choisit entre zstd, LZ4 et deflate.
+
+## Que fait `@binparse` ?
+
+Il abaisse le document en représentation binaire au chargement, donc les accès suivants sont plus rapides. Cela paie quand le travail consiste surtout en recherches par pointeur.
+
+## Est-ce adapté à des travaux de sécurité ?
+
+`@profile.sec` refuse les clés qui mènent à la pollution de prototype, les contrôles bidirectionnels et les substituts isolés. `@canonical.jcs` donne la normalisation RFC 8785. Ce n'est pas de la cryptographie ; signez et hachez séparément.
+
+## Puis-je modifier le cœur ?
+
+Non. La FlashJson License 1.0 l'interdit. Si l'Extension API manque de quelque chose, ouvrez une issue.
+
+## Puis-je distribuer un addon ?
+
+Oui. Les addons sont votre travail. Enregistrez-les avec `install` et mettez une version dans le `Manifest`.
+
+## Les nombres reviennent arrondis
+
+Les valeurs deviennent des doubles quand elles sont écrites en `.jsonbin`, converties avec `as f64` ou normalisées avec JCS. En texte, les entiers restent à précision arbitraire et les décimaux restent décimaux.
+
+## Les clés dupliquées échouent
+
+Le défaut est `@duplicate_keys.deny`. Passez à `@duplicate_keys.overwrite` ou `@duplicate_keys.firstkey`.
+
+## Comment lire les variables d'environnement ?
+
+Ajoutez `@allow_env`. Ne l'activez pas pour une entrée non fiable.

@@ -1,0 +1,63 @@
+---
+title: "テストと検証"
+description: "Rust のテスト群と、言語をまたぐ golden 検証。"
+icon: "vial"
+---
+
+## テストの構成
+
+| ファイル | 内容 |
+| --- | --- |
+| `tests/spec.rs` | 仕様の網羅。型、宣言、正規化、上限 |
+| `tests/flashjson.rs` | 単位、タグ、アンカー、パッチ、`.jsonbin` |
+| `tests/gen.rs` | ジェネレータ、乱数、`@binparse` のキャッシュ |
+| `tests/cross.rs` | golden ファイルの生成 |
+| `tests/soak.rs` | 生成した JSON の往復 |
+| `tests/ext.rs` | Extension API |
+| `src/*/tests` | 各モジュールの単体テスト |
+
+```bash
+cargo test
+```
+
+## golden ファイル
+
+`tests/cross.rs` は `target/` に 4 つの `.jsonbin` を書き出します。
+
+| ファイル | 圧縮 |
+| --- | --- |
+| `golden.jsonbin` | 無圧縮 |
+| `golden.zstd.jsonbin` | zstd |
+| `golden.lz4.jsonbin` | LZ4 |
+| `golden.deflate.jsonbin` | deflate |
+
+各言語のテストはこれを読み、Rust 実装と同じ値になることを確認します。
+
+```bash
+cargo test --test cross
+python libs/python/test_flashjson.py
+node libs/javascript/test.js
+go test ./libs/go
+dotnet run --project libs/csharp
+```
+
+## 参照実装との一致
+
+- **RFC 8785（JCS）**: 付録 B のテストベクタを `canonical_jcs_numbers` で確認。
+- **RFC 6901（JSON Pointer）**: `tests/spec.rs` の `overflow_assert_depth_pointer`。
+- **CRC-16/CCITT-FALSE と CRC-32C**: `ds::tests::frame_roundtrip_and_crc`。
+- **Reed-Solomon**: 16 バイトの誤りを訂正でき、17 バイトでは失敗することを確認。
+
+## 乱数の再現性
+
+ChaCha20 のゼロ鍵・ゼロノンスのブロックは既知の値と一致することを `rng::tests::chacha20_zero_block` で確認しています。
+
+## 追加するとき
+
+新しい型や宣言を足すときは、次の 3 つを揃えてください。
+
+1. `src/check.rs` の `classify` にプロファイルを書く。
+2. `src/check.rs` の `apply_name` に評価を書く。
+3. `tests/spec.rs` に、通る例と通らない例を 1 つずつ書く。
+
+`.jsonbin` の形を変えるときは、`tests/cross.rs` の golden を作り直し、各言語のテストを更新します。golden は後方互換の基準になるので、既存のファイルは消さずに追加してください。

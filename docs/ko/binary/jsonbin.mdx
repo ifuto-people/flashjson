@@ -1,0 +1,82 @@
+---
+title: ".jsonbin"
+description: "FJSN 헤더, 압축 ID, 프로파일, 읽기와 쓰기."
+icon: "binary"
+---
+
+`.jsonbin`은 FlashJson의 바이너리 표현입니다. 16바이트 헤더와 압축된 JustPack 페이로드로 이루어집니다. 확장자는 `.jsonbin`뿐입니다.
+
+## 헤더
+
+```text
+offset  size  field
+0       4     magic "FJSN"
+4       1     version (1)
+5       1     flags
+6       1     compression id
+7       1     profile (하위 4bit) | layout (상위 4bit)
+8       8     uncompressed length (u64, little endian)
+16      ...   payload
+```
+
+### 압축 ID
+
+| ID | 방식 |
+| --- | --- |
+| `0` | 무압축 |
+| `1` | zstd (raw block) |
+| `2` | LZ4 (block) |
+| `3` | deflate (raw) |
+
+`@compress.auto`(기본)는 세 방식을 시도해 가장 짧은 것을 고릅니다. `@compress.none`, `.zstd`, `.lz4`, `.deflate`로 고정합니다.
+
+### flags
+
+현재는 bit 0만 사용하며 압축 여부를 나타냅니다.
+
+### profile
+
+하위 4bit는 프로파일(`0` core, `1` sec, `2` ml, `3` full), 상위 4bit는 레이아웃 판(현재 `2`)입니다.
+
+## 쓰기
+
+```rust
+let doc = flashjson::from_str("{\"a\":1}")?;
+let bytes = flashjson::to_jsonbin(&doc)?;
+assert_eq!(&bytes[..4], b"FJSN");
+```
+
+압축 고정:
+
+```rust
+let bytes = flashjson::to_jsonbin_with(&doc, 1)?; // zstd
+assert_eq!(bytes[6], 1);
+```
+
+## 읽기
+
+```rust
+let doc = flashjson::parse_bytes(&bytes, &flashjson::ParseOptions::default())?;
+```
+
+`parse_bytes`는 앞 4바이트를 보고 `.jsonbin`인지 판단합니다. 아니면 UTF-8 텍스트로 읽습니다.
+
+## 제한
+
+전개 후 길이는 64MiB를 넘으면 오류입니다. 헤더 길이와 실제 페이로드 길이가 다르면 오류입니다.
+
+<Warning>
+`.jsonbin` 읽기는 내부에서 한 번 FlashJson 텍스트로 되돌린 뒤 다시 분석합니다. 신뢰할 수 없는 입력에는 `@max_depth` 같은 제한을 건 상태로 읽으십시오.
+</Warning>
+
+## 무엇이 사라지는가
+
+`.jsonbin`은 값만 담습니다. 다음은 사라집니다.
+
+- 타입 주석(`as int32`)
+- 단위(`3000ms`의 `ms`)
+- 수식어(`immutable`, `logmask`)
+- 문서 주석
+- 10진 자릿수(배정도로 낮아짐)
+
+타입과 단위를 포함해 왕복하려면 `to_flashjson` 텍스트를 쓰십시오.

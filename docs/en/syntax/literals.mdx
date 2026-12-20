@@ -1,0 +1,146 @@
+---
+title: "Literals and numbers"
+description: "Number precision, units, string tags, null, and ranges."
+icon: "input-numbers"
+---
+
+## Numbers
+
+Integers are arbitrary precision. A value such as `9007199254740993`, which a double cannot hold, stays an integer.
+
+```text
+9007199254740993
+```
+
+Decimals stay decimal and are rounded only when required. Rounding is controlled by a directive.
+
+| Directive | Behaviour |
+| --- | --- |
+| `@rounding.half-up` | Round half away from zero |
+| `@rounding.half-even` | Banker's rounding |
+| `@rounding.ceil` / `floor` | Round up or down |
+| `@rounding.reject` | Reject unrepresentable values (default) |
+
+Out-of-range handling is controlled by `@overflow`.
+
+| Directive | Behaviour |
+| --- | --- |
+| `@overflow.reject` | Error (default) |
+| `@overflow.clamp` | Clamp into range |
+| `@overflow.promote` | Promote to a wider type |
+| `@overflow.wrap` | Wrap around |
+
+## Number notation
+
+```text
+1_000_000       // separators (allowed, rejected by @compat.json)
+0xFF 0b1010 0o10 // hex, binary, octal (allowed by default)
+-0              // normalised to 0 with @normalize_neg_zero
+1e-7            // exponent
+```
+
+## Units
+
+A unit follows the number with no space.
+
+```text
+3000ms
+16GiB
+36.5C
+```
+
+`12as` and `12foo` are errors: the trailing word cannot be read as a unit. Unknown units can be rejected with `@units.strict`.
+
+## Strings
+
+```text
+"plain"
+'single quotes'      // @allow_single_quotes
+r"C:\\Users\\name"  // raw string (allowed by default)
+"""
+multiline
+"""                  // multiline (allowed by default)
+```
+
+## String tags
+
+A tag before the string validates the body.
+
+```text
+sha256"e3b0c442..."
+semver"1.2.3"
+email"a@example.com"
+ipv4"127.0.0.1"
+ipv6"::1"
+color"#AbC"
+ulid"01ARZ3NDEKTSV4RRFFQ69G5FAV"
+dur"PT1H"
+hex"dead_beef"
+b64"aGVsbG8="
+re"^[a-z]+$"
+d"123.45"
+t"2026-12-19T12:54:31+09:00"
+u"550e8400-e29b-41d4-a716-446655440000"
+```
+
+| Tag | Check | Normalisation |
+| --- | --- | --- |
+| `sha256` | 64 hex digits | Lowercase |
+| `semver` | SemVer 2.0 | None |
+| `email` | Simplified RFC 5322 | None |
+| `ipv4` / `ipv6` | Valid address | None |
+| `color` | `#rgb` or `#rrggbb` | Lowercase |
+| `ulid` | 26 Crockford Base32 chars | Uppercase |
+| `dur` | ISO 8601 duration or short form | None |
+| `hex` | Even-length hex | Removes `_` |
+| `b64` | Base64 | None |
+| `re` | Compiles in the built-in engine | None |
+| `d` | Decimal | Becomes a Decimal |
+| `t` | RFC 3339 | None |
+| `u` | UUID | Lowercase |
+
+## null
+
+`null` is plain `null`. Attaching a type gives a typed null, and you can record a reason.
+
+```text
+null.str(redacted)
+```
+
+`null as int32` is an error, because null cannot inhabit `int32`. Use `null.int32` to type a null.
+
+## Booleans and specials
+
+`true` and `false` are always available. `NaN` and `Infinity` are rejected by default and enabled with `@allow_nan` and `@allow_inf`.
+
+## Ranges
+
+`..=` expands an integer range in place.
+
+```text
+@no-as-any
+0..=100 step 10
+```
+
+Without `step` the stride is 1. The element count is capped by `@max_range_elems` (65536 by default).
+
+## Coalescing
+
+`??` returns the right side when the left is `null`.
+
+```text
+@no-as-any
+null ?? 7
+```
+
+## Doc comments
+
+A `///` line becomes the document comment of the value that follows.
+
+```text
+@no-as-any
+/// timeout in milliseconds
+{"ms": 1}
+```
+
+Read it back from `node.doc`.

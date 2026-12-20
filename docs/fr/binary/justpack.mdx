@@ -1,0 +1,67 @@
+---
+title: "JustPack"
+description: "Disposition des octets, table des étiquettes, chaînes à 6 bits et tableaux homogènes."
+icon: "layer-group"
+---
+
+JustPack dispose directement les valeurs JSON. Il s'appuie sur CBOR et ajoute des chaînes courtes compactées et des tableaux homogènes compactés.
+
+## Table des étiquettes
+
+| Premier octet | Signification |
+| --- | --- |
+| `0x00`–`0x3F` | Entier de 0 à 63 |
+| `0x40`–`0x5F` | Chaîne courte à 6 bits (longueur dans les 5 bits bas) |
+| `0x60`–`0x7F` | Réservé |
+| `0x80`–`0x8F` | Table (longueur dans les 4 bits bas) |
+| `0x90`–`0x9F` | Tableau (longueur dans les 4 bits bas) |
+| `0xA0`–`0xBF` | Chaîne (longueur dans les 5 bits bas) |
+| `0xC0` | null |
+| `0xC2` / `0xC3` | false / true |
+| `0xCB` | Double (little endian) |
+| `0xCC`–`0xCF` | Entier non signé 8/16/32/64 |
+| `0xD0`–`0xD3` | Entier signé 8/16/32/64 |
+| `0xD9` | Chaîne de longueur u8 |
+| `0xDB` | Chaîne de longueur u32 |
+| `0xDC` | Tableau d'entiers homogène, ou tableau de doubles |
+| `0xDD` | Tableau d'entiers en delta |
+| `0xDE` | Tableau de longueur u32 |
+| `0xDF` | Table de longueur u32 |
+| `0xE0`–`0xFF` | Entier de -32 à -1 |
+
+## Chaînes à 6 bits
+
+Les chaînes composées uniquement de `a`–`z`, `0`–`9`, `-` et `_` tiennent sur six bits par caractère. La longueur occupe les 5 bits bas de l'étiquette.
+
+```text
+"user_id"  ->  0x40 | 7, sept octets de codes à 6 bits
+```
+
+Les clés JSON entrent souvent dans cet alphabet, donc les noms de clés se réduisent bien.
+
+## Tableaux homogènes
+
+Un tableau de 16 entiers ou plus, sans unité, utilise `0xDC`.
+
+```text
+0xDC | width | length(u32) | éléments
+```
+
+`width` vaut 1, 2, 3 ou 4, le minimum qui contient chaque élément. Si chaque delta est inférieur à 128, l'encodeur passe à `0xDD` et stocke des deltas zigzag à longueur variable depuis le début, ce qui compresse fortement les suites d'identifiants.
+
+Les tableaux de décimaux seuls utilisent aussi `0xDC`, avec `10` à la place de la largeur pour marquer une suite de doubles.
+
+## Gestion des nombres
+
+- Les entiers gardent leur précision. Les valeurs hors de `u64` et `i64` sont des erreurs.
+- Les décimaux deviennent des doubles. Le nombre de chiffres de `decimal<P>` est perdu dans `.jsonbin`.
+
+## Limites de lecture
+
+- La longueur d'un tableau est plafonnée à un million (`0xDC` et `0xDD`).
+- Des octets en trop après la valeur sont une erreur.
+- Une étiquette inconnue est une erreur.
+
+<Note>
+`.jsonbin` sert à relire rapidement des valeurs équivalentes à du JSON. Il ne conserve ni annotations de type ni unités. Pour un aller-retour sans perte, utilisez `to_flashjson`.
+</Note>

@@ -1,0 +1,58 @@
+---
+title: "보안"
+description: "sec 프로파일이 막는 범위와 막지 않는 범위."
+icon: "shield-halved"
+---
+
+`@profile.sec`는 JSON을 외부에서 받을 때 밟기 쉬운 구멍을 막는 설정 묶음입니다. 암호 기능이 아닙니다.
+
+## 무엇을 막는가
+
+| 위협 | 대책 | 선언 |
+| --- | --- | --- |
+| 프로토타입 오염 | `__proto__` 같은 키 거부 | `@ban_proto_keys.true` |
+| 표시 위장(Trojan Source) | 양방향 제어 문자 거부 | `@ban_bidi_controls.true`, `@bidi_policy.reject_all` |
+| 키 혼동 | 대소문자만 다른 키 거부 | `@key_case.insensitive_deny` |
+| 비밀값 누출 | 로그 출력 시 가림 | `@redact_secrets`, `logmask` |
+| 서명 흔들림 | RFC 8785로 정규화 | `@canonical.jcs` |
+| 잘못된 Unicode | 고립 서로게이트 거부 | `@unpaired_surrogate.reject` |
+| 자원 고갈 | 깊이·길이·전개 수 상한 | `@max_depth` 등 |
+
+## 기본 동작
+
+`@profile.sec`가 없어도 다음은 기본으로 켜집니다.
+
+- 양방향 제어 문자를 키로 쓸 수 없습니다(값에는 가능).
+- 고립 서로게이트는 거부합니다.
+- 깊이 64, 크기 10MiB 상한.
+- 중복 키는 거부합니다.
+
+## 로그 마스크
+
+`logmask` 수식어를 붙인 값은 출력 시 가려집니다.
+
+```text
+@profile.sec
+@strict
+{"p": "abcdef" as str, logmask.partial<2>}
+```
+
+`partial<2>`는 끝 2자만 남깁니다. `logmask`만이면 전체를 `***`로, `logmask.hash`면 해시로 바꿉니다.
+
+## 막지 않는 범위
+
+- 값의 암호화. `encrypted` 타입은 "암호화되어 있음"을 나타내는 타입이며 복호하지 않습니다.
+- 서명 검증. `signed`도 표시만 합니다.
+- 인증. 누가 보냈는지는 다루지 않습니다.
+- 리플레이 공격. 시퀀스 번호는 DS 프레임에 있지만 검증은 호출자 책임입니다.
+
+## 신뢰 경계
+
+`@allow_env`와 `@import`는 외부 입력을 읽을 때 위험합니다.
+
+- `@allow_env`는 환경 변수 값을 문서에 심습니다.
+- `@import`는 지정 경로 파일을 읽습니다. `base_dir` 기준으로 해석하지만 신뢰할 수 없는 입력에는 끄십시오.
+
+<Warning>
+신뢰할 수 없는 JSON을 읽을 때는 `@allow_env`와 `@import`를 허용하지 마십시오. 둘 다 기본은 비활성입니다.
+</Warning>

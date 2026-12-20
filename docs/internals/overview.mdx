@@ -1,0 +1,91 @@
+---
+title: "内部構成"
+description: "モジュール一覧、処理の流れ、依存の向き。"
+icon: "sitemap"
+---
+
+コアは 20 前後のモジュールに分かれています。すべて非公開で、公開しているのは `flashjson::ext` と `lib.rs` が再輸出する型だけです。
+
+## 一覧
+
+| モジュール | 役割 |
+| --- | --- |
+| `lex` | 字句解析。タグ付き文字列、数値、単位、宣言の切り出し |
+| `parse` | 構文解析。宣言の適用、型注釈、アンカー、パッチ、ジェネレータ |
+| `ast` | `Node`、`NodeKind`、型表現、設定、修飾子 |
+| `check` | 型検査。プロファイル、範囲、制約、未定義型の判定 |
+| `ser` | 出力。JSON と FlashJson の 2 系統、マスク処理 |
+| `norm` | 正規化。数値の丸め、Unicode 正規化、エスケープ方針 |
+| `num` | 任意精度整数 `BigInt` と 10 進 `Decimal` |
+| `text` | 文字列型の判定と検証 |
+| `data` | 通貨・単位などの既知データ |
+| `ptr` | JSON Pointer（RFC 6901） |
+| `jcs` | JSON Canonicalization Scheme（RFC 8785） |
+| `jsonbin` | `.jsonbin` のヘッダと圧縮の選択 |
+| `justpack` | JustPack の符号化・復号 |
+| `compress` | zstd / LZ4 / deflate |
+| `ds` | DS フレーム、CRC、Reed-Solomon |
+| `bin` | `Document`、`Runtime`、`@binparse` の内部表現 |
+| `hash` | SHA-256 |
+| `rng` | ChaCha20 と OS 乱数 |
+| `re` | 正規表現エンジン（`match` 型と `re` タグ用） |
+| `gens` | ジェネレータ |
+| `ext` | Extension API |
+| `error` | エラーと警告 |
+
+## 処理の流れ
+
+```text
+テキスト
+  ↓ ext::rewrite_src        （ミドルウェア）
+  ↓ ext::try_parse          （アドオンのパーサ）
+  ↓ lex → parse             （字句 → 構文）
+  ↓ check                   （型検査）
+  ↓ ext::after_parse        （最適化 → 検証）
+Document
+```
+
+出力は逆で、`ser` が組み立てた文字列を `ext::rewrite_out` が通します。フォーマッタが登録されていれば、`ser` の標準出力より先にそちらが呼ばれます。
+
+## 依存の向き
+
+`ast` と `error` は誰からも参照されますが、逆に何も参照しません。`ext` は `ast`、`error`、`parse` だけを見ます。`parse` は `ext` を呼びますが、`ext` から `parse` の内部へは入りません。この一方向性が、Extension API を「境界」として成立させています。
+
+<Note>
+`check` が `ext::has_type` を参照する箇所が 1 つだけあります。アドオンが登録した型名を「未知の型」と判定しないための例外です。
+</Note>
+
+## 数値
+
+整数は `BigInt`、小数は `Decimal` で保持します。`as_f64()` は `f64` で正確に表せる場合だけ `Some` を返すので、精度が落ちる変換が暗黙に起きません。
+
+```rust
+let n = flashjson::from_str("9007199254740993")?;
+assert_eq!(n.to_value().as_int_string().as_deref(), Some("9007199254740993"));
+assert!(n.to_value().as_f64().is_none());
+```
+
+倍精度に落とすのは、`.jsonbin` に書くとき、明示的に `as f64` したとき、JCS 正規化するときだけです。
+
+## 正規化
+
+`@profile.sec` と `@canonical.jcs` を同時に指定したときだけ RFC 8785 が有効です。
+
+1. オブジェクトのキーを UTF-16 コードユニット順に並べる。
+2. 空白を入れない。
+3. 数値を ECMAScript の `Number#toString` と同じ表現にする。
+4. 文字列は最小限のエスケープだけを行う。
+
+RFC 8785 の付録 B のテストベクタは `tests/spec.rs` の `canonical_jcs_numbers` で確認しています。
+
+## `@binparse`
+
+読み込み時にバイナリ表現（テープ + ブロブ + 索引）へ落とし、ポインタ参照を速くします。
+
+```rust
+let doc = flashjson::parse("@binparse\n{\"a\":1}")?;
+assert!(doc.is_binary());
+let stats = doc.binary_stats().unwrap();
+```
+
+キャッシュに入るのは `@binparse` があり、`@import` を使わず、ジェネレータを含まない文書だけです。

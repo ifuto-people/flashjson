@@ -1,0 +1,61 @@
+---
+title: "Compression"
+description: "zstd, LZ4 et deflate, et comment l'un est choisi."
+icon: "file-zipper"
+---
+
+Les charges `.jsonbin` sont compressées avec l'un de trois codecs. Tous trois sont implémentés dans le cœur sans crate externe.
+
+## Identifiants de compression
+
+| ID | Méthode | Implémentation |
+| --- | --- | --- |
+| `0` | Aucune | Tel quel |
+| `1` | zstd | Blocs raw seulement |
+| `2` | LZ4 | Format block |
+| `3` | deflate | Raw deflate |
+
+## Choix automatique
+
+Le défaut est `@compress.auto`. Il essaie LZ4, deflate, puis zstd, et garde le plus court.
+
+```rust
+let packed = flashjson::to_jsonbin(&doc)?;
+```
+
+LZ4 gagne souvent sur les petites entrées, zstd sur les grandes. Si aucun ne bat l'entrée, l'ID `0` est utilisé.
+
+## Fixer
+
+```rust
+let packed = flashjson::to_jsonbin_with(&doc, 1)?; // zstd
+```
+
+Une directive fonctionne aussi.
+
+```text
+@compress.lz4
+{"a":1}
+```
+
+## zstd
+
+Suit la disposition du frame zstd : la magie `0x28B5 0x2AFD`, un en-tête de frame et des blocs raw. Aucun dictionnaire. Les blocs sont plafonnés à 128KiB.
+
+## LZ4
+
+Format block LZ4 : un jeton de 4 octets (4 bits de longueur littérale, 4 bits de longueur de correspondance) et un décalage de 2 octets. La règle qu'un bloc finit par une série finale de littéraux est respectée.
+
+## deflate
+
+RFC 1951 raw deflate. Le décodeur lit Huffman fixe et dynamique ; l'encodeur écrit fixe. Aucun en-tête zlib (RFC 1950).
+
+## Limites de décodage
+
+- La longueur décompressée doit correspondre à l'en-tête. L'ID `0` est vérifié strictement.
+- La longueur décompressée est plafonnée à 64MiB.
+- Un flux corrompu échoue avec `ErrorKind::Binary`. Rien n'est récupéré partiellement.
+
+## Autres implémentations
+
+Python et JavaScript lisent et écrivent les trois. Go, C, C++, C#, Java, PHP et Swift lisent seulement. Les tests de chaque langage lisent les fichiers golden (`target/golden.zstd.jsonbin` et autres) pour confirmer que les implémentations concordent.

@@ -1,0 +1,49 @@
+---
+title: "Altri linguaggi"
+description: "Go, C, C++, C#, Java, PHP e Swift."
+icon: "code-branch"
+---
+
+Le implementazioni in sola lettura vivono in `libs/`. Tutte leggono JSON e `.jsonbin`; nessuna valuta le annotazioni di tipo.
+
+| Linguaggio | Posizione | Contenuto |
+| --- | --- | --- |
+| Go | `libs/go` | Lettore e test |
+| C | `libs/c` | Header e sorgente |
+| C++ | `libs/cpp` | Solo header |
+| C# | `libs/csharp` | Lettore e `.jsonbin` |
+| Java | `libs/java` | File singolo |
+| PHP | `libs/php` | Lettore e `.jsonbin` |
+| Swift | `libs/swift` | Lettore |
+
+## Verifica condivisa
+
+I file golden in `target/` sono letti da ogni test di linguaggio per confermare che coincidano con l'output Rust.
+
+| File | Compressione |
+| --- | --- |
+| `golden.jsonbin` | Nessuna |
+| `golden.zstd.jsonbin` | zstd |
+| `golden.lz4.jsonbin` | LZ4 |
+| `golden.deflate.jsonbin` | deflate |
+
+```bash
+cargo test --test cross
+```
+
+Questo test scrive i file golden. I test per linguaggio li leggono soltanto.
+
+## Esecuzione per linguaggio
+
+```bash
+go test ./libs/go
+dotnet run --project libs/csharp
+javac libs/java/FlashJson.java
+php libs/php/test_flashjson.php
+swift build --package-path libs/swift
+```
+
+## Non supportato
+
+- La scrittura di `.jsonbin` è implementata solo in Rust, Python e JavaScript.
+- La Extension API è solo Rust.

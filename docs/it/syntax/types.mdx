@@ -1,0 +1,172 @@
+---
+title: "Tipi"
+description: "Annotazioni, profili, interi, stringhe, strutture, vincoli e tipi di dominio."
+icon: "shapes"
+---
+
+I tipi si scrivono `valore as tipo`. Con `@strict` ogni valore ne richiede uno.
+
+```text
+@strict
+{"id": 1 as int32, "name": "x" as str}
+```
+
+## Profili
+
+I tipi sono divisi in quattro livelli. `@profile.core` consente solo le basi.
+
+| Profilo | Contenuto |
+| --- | --- |
+| `core` | `int8` a `int128`, float, `bool`, `str`, array, `map`, `range` |
+| `full` | Quanto sopra più valuta, geografia, tempo, colore, identificatori |
+| `sec` | `secret`, `tainted`, `encrypted`, `signed` |
+| `ml` | `matrix`, `tensor`, `bf16`, `complex`, `quaternion`, `dual` |
+
+Usare un tipo fuori dal profilo attivo è un errore.
+
+## Interi
+
+```text
+int8 int16 int32 int64 int128
+uint8 uint16 uint32 uint64 uint128
+i8 i16 i32 i64 i128
+u8 u16 u32 u64 u128
+```
+
+## Float
+
+```text
+f16 f32 f64 f128
+bf16
+decimal<P>        // P cifre decimali
+```
+
+## Booleani e speciali
+
+```text
+bool tristate null void never any unknown option<T>
+```
+
+`tristate` accetta `true`, `false` e `null`. `never` non contiene alcun valore.
+
+## Stringhe
+
+```text
+str string nonempty_string char ascii_char grapheme ascii cstring
+printable_string ia5_string numeric_string regex
+semver calver slug oid
+json_pointer json_path
+bcp47 iso3166_1 iso4217 e164 iban isbn issn
+hex base64 base64url base32 base58 bcd
+sha256 sha512 blake3
+uuid uuid_v4 uuid_v6 uuid_v7 ulid nanoid ksuid objectid pg_lsn
+ipv4 ipv6 ip cidr inet mac_addr mac_addr8
+url uri urn domain email jwt mime
+unix_path win_path filepath
+date time time32 time64 rfc3339 rfc3339_nano datetime
+duration interval_ym interval_ds iso8601_interval iso8601_repeat
+timezone cron geohash wkt color_hex rational
+```
+
+## Strutture
+
+```text
+array<T> fixed_array<T, N> set<T> tuple<A, B>
+map<K, V> ordered_map<K, V> dict_encoded<K, V>
+object bytes byte
+bitint<N> ubitint<N> bitfield<N> flags<N>
+fixed<N> result<T, E> union<A, B>
+json_patch brand<T, "name"> byte_len<N>
+```
+
+## Vincoli
+
+I vincoli si concatenano con `and`.
+
+```text
+@strict
+25 as int32 and range<0, 120>
+```
+
+| Tipo | Significato |
+| --- | --- |
+| `range<lo, hi>` | Intervallo |
+| `len<n>` | Lunghezza |
+| `enum<A, B>` | Enumerazione |
+| `const<valore>` | Valore fisso |
+| `match<regex>` | Corrispondenza regex |
+| `starts_with<s>` / `ends_with` / `contains` | Prefisso, suffisso, sottostringa |
+| `multiple_of<n>` | Multiplo |
+| `positive` / `negative` / `non_negative` | Segno |
+| `finite` / `even` / `odd` | Finito, parità |
+| `unique` / `sorted` / `contains_elem` | Controlli su array |
+
+## Domini numerici
+
+```text
+port timestamp_s timestamp_ms timestamp_us timestamp_ns
+lat lon probability logprob basis_points angle_rad angle_deg
+money currency nf4 int2 ternary
+```
+
+## Geografia e geometria
+
+```text
+geopoint geojson_point geojson_polygon geojson_feature
+```
+
+## Colore
+
+```text
+color_rgb color_rgba color_hsl color_oklch color_srgb color_linear
+```
+
+## Identificatori e codici
+
+```text
+isin lei bic_swift dicom_uid snowflake_id minkey maxkey
+ed25519_pubkey ed25519_sig merkle_root trace_id span_id
+smpte_timecode rational_fps
+```
+
+## Tempo e misura
+
+```text
+hlc_timestamp vector_clock g_counter pn_counter lww_register
+interval measurement bio_signal unit_vec3
+```
+
+## Binario
+
+```text
+bytes byte roaring_bitmap bit_vec sparse_csr
+```
+
+## Machine learning
+
+```text
+matrix tensor sparse_coo complex complex64 complex128
+quaternion dual embedding<N>
+```
+
+## Sicurezza
+
+```text
+secret tainted encrypted signed
+```
+
+`secret` e `tainted` marcano il valore. `encrypted` e `signed` registrano come un valore viene trattato; nulla viene decifrato o verificato.
+
+## Alias
+
+```text
+@type.Port = int32 and range<1, 65535>
+@strict
+8080 as Port
+```
+
+Si rimuove con `@deltype.Port`.
+
+## Tipi sconosciuti
+
+Un nome di tipo non registrato fallisce con "tipo sconosciuto". Gli addon possono aggiungerne; vedi [Extension API](/it/extensions/overview).

@@ -1,0 +1,82 @@
+---
+title: ".jsonbin"
+description: "En-tête FJSN, identifiants de compression, profils, lecture et écriture."
+icon: "binary"
+---
+
+`.jsonbin` est la forme binaire. C'est un en-tête de 16 octets suivi d'une charge JustPack compressée. L'unique extension est `.jsonbin`.
+
+## En-tête
+
+```text
+offset  size  champ
+0       4     magic "FJSN"
+4       1     version (1)
+5       1     flags
+6       1     compression id
+7       1     profile (4 bits bas) | layout (4 bits hauts)
+8       8     uncompressed length (u64, little endian)
+16      ...   payload
+```
+
+### Identifiants de compression
+
+| ID | Méthode |
+| --- | --- |
+| `0` | Aucune |
+| `1` | zstd (raw block) |
+| `2` | LZ4 (block) |
+| `3` | deflate (raw) |
+
+`@compress.auto` (défaut) essaie les trois et garde le plus court. `@compress.none`, `.zstd`, `.lz4` et `.deflate` en fixent un.
+
+### Drapeaux
+
+Seul le bit 0 sert aujourd'hui, pour indiquer si la charge est compressée.
+
+### Profil
+
+Les 4 bits bas contiennent le profil (`0` core, `1` sec, `2` ml, `3` full). Les 4 bits hauts contiennent la version de disposition, actuellement `2`.
+
+## Écriture
+
+```rust
+let doc = flashjson::from_str("{\"a\":1}")?;
+let bytes = flashjson::to_jsonbin(&doc)?;
+assert_eq!(&bytes[..4], b"FJSN");
+```
+
+Compression fixée :
+
+```rust
+let bytes = flashjson::to_jsonbin_with(&doc, 1)?; // zstd
+assert_eq!(bytes[6], 1);
+```
+
+## Lecture
+
+```rust
+let doc = flashjson::parse_bytes(&bytes, &flashjson::ParseOptions::default())?;
+```
+
+`parse_bytes` examine les quatre premiers octets. Si ce n'est pas `FJSN`, l'entrée est lue comme du texte UTF-8.
+
+## Limites
+
+La longueur décompressée est plafonnée à 64MiB. Un écart entre l'en-tête et la charge est une erreur.
+
+<Warning>
+Lire `.jsonbin` reconstruit du texte FlashJson et l'analyse à nouveau. Gardez `@max_depth` et les autres limites actives pour une entrée non fiable.
+</Warning>
+
+## Ce qui est perdu
+
+`.jsonbin` ne porte que des valeurs. Sont perdus :
+
+- Les annotations de type (`as int32`)
+- Les unités (le `ms` de `3000ms`)
+- Les modificateurs (`immutable`, `logmask`)
+- Les commentaires de documentation
+- Les chiffres décimaux (les valeurs deviennent des doubles)
+
+Utilisez `to_flashjson` quand il faut un aller-retour sans perte.

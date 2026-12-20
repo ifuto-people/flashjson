@@ -1,0 +1,103 @@
+---
+title: "アンカーとパッチ"
+description: "値の再利用、環境変数、差分パッチ、表明。"
+icon: "link"
+---
+
+## アンカー
+
+`&名前` で値を定義し、`*名前` で参照します。
+
+```text
+@no-as-any
+{
+  "base": &cpu { "mem": 16 },
+  "gpu": { ...*cpu, "gpus": 4 }
+}
+```
+
+`...*cpu` はオブジェクトの展開です。展開先のキーと衝突した場合は後勝ちです。
+
+参照が循環するとエラーになります。深さと展開回数には上限があります（`@max_anchor_depth`、`@max_alias_expansions`）。
+
+## 環境変数
+
+`$env("NAME")` で環境変数を読みます。既定では禁止されていて、`@allow_env` が必要です。
+
+```text
+@allow_env.true
+{"port": $env("PORT", 8080)}
+```
+
+第 2 引数は既定値です。`$env` をバイナリに落とすときは、既定値があればその値が使われ、なければ `null` になります。
+
+## パッチ
+
+`@diff` を付けると、`patch` ブロックを適用できます。
+
+```text
+@diff
+@no-as-any
+{"timeout": 1, "tags": ["a"]}
+patch {
+  set "timeout" = 5;
+  del "old";
+  append "tags" = "prod";
+}
+```
+
+| 命令 | 内容 |
+| --- | --- |
+| `set <ptr> = 値` | 置き換え |
+| `del <ptr>` | 削除 |
+| `append <ptr> = 値` | 配列に追加 |
+
+ポインタは JSON Pointer です。`move`、`copy`、`test` は未実装です。
+
+## 表明
+
+`@assert(式)` をコンテナの中に書くと、その位置で条件を検査します。
+
+```text
+@no-as-any
+{
+@assert(1 + 1 == 2)
+"a": 1
+}
+```
+
+条件が偽なら `ErrorKind::Assert` で失敗します。
+
+## 修飾子
+
+値の後ろに修飾子を書けます。カンマで区切って複数付けられます。
+
+```text
+[14 as int8, immutable, 20 as int8]
+```
+
+| 修飾子 | 効果 |
+| --- | --- |
+| `immutable` | 不変にする（`@can_immutable` が必要） |
+| `logmask` | 全体を伏せる（Sec） |
+| `logmask.partial<N>` | 末尾 N 文字だけ残す（Sec） |
+| `logmask.hash` | ハッシュに置き換える（Sec） |
+| `debrc.immutable` / `debrc.logmask` | まとめ指定を解除 |
+| `trim` | 前後の空白を落とす |
+| `to_lower` / `to_upper` | 大小変換 |
+| `deprecated("理由")` | 非推奨の印 |
+| `default(値)` | 既定値 |
+
+`@can_immutable` を付けないと `immutable` はエラーになります。既定で不変を許さないのは、書き換えを前提にする利用側で驚きを減らすためです。
+
+## ドキュメントコメント
+
+`///` で書いた行は、直後の値のドキュメントとして保持されます。
+
+```text
+@no-as-any
+/// timeout in milliseconds
+{"ms": 1}
+```
+
+`node.doc` から取り出せます。

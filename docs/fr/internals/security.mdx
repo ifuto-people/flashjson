@@ -1,0 +1,58 @@
+---
+title: "Sécurité"
+description: "Ce que couvre le profil sec et ce qu'il ne couvre pas."
+icon: "shield-halved"
+---
+
+`@profile.sec` ferme les trous classiques quand le JSON vient de l'extérieur. Ce n'est pas de la cryptographie.
+
+## Ce qu'il empêche
+
+| Menace | Mitigation | Directive |
+| --- | --- | --- |
+| Pollution de prototype | Refuse `__proto__` et similaires | `@ban_proto_keys.true` |
+| Trojan Source | Refuse les contrôles bidirectionnels | `@ban_bidi_controls.true`, `@bidi_policy.reject_all` |
+| Confusion de clés | Refuse les clés différant par la casse | `@key_case.insensitive_deny` |
+| Fuite de secrets | Masque en sortie | `@redact_secrets`, `logmask` |
+| Dérive de signature | Normalise selon RFC 8785 | `@canonical.jcs` |
+| Unicode invalide | Refuse les substituts isolés | `@unpaired_surrogate.reject` |
+| Épuisement de ressources | Plafonds de profondeur et de longueur | `@max_depth` et autres |
+
+## Défauts sans le profil
+
+Ces points sont actifs même sans `@profile.sec`.
+
+- Les contrôles bidirectionnels sont interdits dans les clés (autorisés dans les valeurs).
+- Les substituts isolés sont refusés.
+- Profondeur 64 et taille 10MiB.
+- Les clés dupliquées sont refusées.
+
+## Masque de log
+
+Une valeur marquée `logmask` est masquée en sortie.
+
+```text
+@profile.sec
+@strict
+{"p": "abcdef" as str, logmask.partial<2>}
+```
+
+`partial<2>` garde les deux derniers caractères. `logmask` seul masque tout en `***` ; `logmask.hash` remplace par un hachage.
+
+## Hors périmètre
+
+- Chiffrer les valeurs. Le type `encrypted` marque une valeur ; rien n'est déchiffré.
+- Vérifier des signatures. `signed` est aussi un marqueur.
+- Authentification. Rien ne suit qui a envoyé un document.
+- Protection contre le rejeu. Les trames DS portent un numéro de séquence, mais la validation incombe à l'appelant.
+
+## Frontières de confiance
+
+`@allow_env` et `@import` sont dangereux avec une entrée non fiable.
+
+- `@allow_env` incorpore des valeurs d'environnement dans le document.
+- `@import` lit un fichier résolu par rapport à `base_dir`.
+
+<Warning>
+N'activez pas `@allow_env` ou `@import` pour du JSON que vous n'avez pas produit. Les deux sont désactivés par défaut.
+</Warning>

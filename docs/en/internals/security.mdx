@@ -1,0 +1,58 @@
+---
+title: "Security"
+description: "What the sec profile covers, and what it does not."
+icon: "shield-halved"
+---
+
+`@profile.sec` closes the holes that show up when JSON arrives from outside. It is not cryptography.
+
+## What it prevents
+
+| Threat | Mitigation | Directive |
+| --- | --- | --- |
+| Prototype pollution | Reject `__proto__` and similar keys | `@ban_proto_keys.true` |
+| Trojan Source | Reject bidirectional controls | `@ban_bidi_controls.true`, `@bidi_policy.reject_all` |
+| Key confusion | Reject keys differing only by case | `@key_case.insensitive_deny` |
+| Secret leakage | Mask on output | `@redact_secrets`, `logmask` |
+| Signature drift | Canonicalize with RFC 8785 | `@canonical.jcs` |
+| Invalid Unicode | Reject lone surrogates | `@unpaired_surrogate.reject` |
+| Resource exhaustion | Depth, length, expansion caps | `@max_depth` and friends |
+
+## Defaults without the profile
+
+These are on even without `@profile.sec`.
+
+- Bidirectional controls cannot be used in keys (they may appear in values).
+- Lone surrogates are rejected.
+- Depth is capped at 64 and size at 10MiB.
+- Duplicate keys are rejected.
+
+## Log masking
+
+A value marked with `logmask` is masked on output.
+
+```text
+@profile.sec
+@strict
+{"p": "abcdef" as str, logmask.partial<2>}
+```
+
+`partial<2>` keeps the last two characters. Bare `logmask` masks everything as `***`; `logmask.hash` replaces the value with a hash.
+
+## Out of scope
+
+- Encrypting values. The `encrypted` type marks a value; nothing is decrypted.
+- Verifying signatures. `signed` is a marker too.
+- Authentication. Nothing tracks who sent a document.
+- Replay protection. DS frames carry a sequence number, but validation is the caller's job.
+
+## Trust boundaries
+
+`@allow_env` and `@import` are dangerous with untrusted input.
+
+- `@allow_env` embeds environment values into the document.
+- `@import` reads a file resolved against `base_dir`.
+
+<Warning>
+Do not enable `@allow_env` or `@import` for JSON you did not produce. Both are off by default.
+</Warning>

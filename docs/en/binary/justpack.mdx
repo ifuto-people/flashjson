@@ -1,0 +1,67 @@
+---
+title: "JustPack"
+description: "The byte layout, tag table, 6-bit strings, and homogeneous arrays."
+icon: "layer-group"
+---
+
+JustPack lays out JSON values directly. It builds on CBOR and adds packed short strings and packed homogeneous arrays.
+
+## Tag table
+
+| First byte | Meaning |
+| --- | --- |
+| `0x00`–`0x3F` | Integer 0 to 63 |
+| `0x40`–`0x5F` | 6-bit packed short string (length in low 5 bits) |
+| `0x60`–`0x7F` | Reserved |
+| `0x80`–`0x8F` | Map (length in low 4 bits) |
+| `0x90`–`0x9F` | Array (length in low 4 bits) |
+| `0xA0`–`0xBF` | String (length in low 5 bits) |
+| `0xC0` | null |
+| `0xC2` / `0xC3` | false / true |
+| `0xCB` | Double (little endian) |
+| `0xCC`–`0xCF` | Unsigned 8/16/32/64 |
+| `0xD0`–`0xD3` | Signed 8/16/32/64 |
+| `0xD9` | String with u8 length |
+| `0xDB` | String with u32 length |
+| `0xDC` | Homogeneous integer array, or double array |
+| `0xDD` | Delta-encoded integer array |
+| `0xDE` | Array with u32 length |
+| `0xDF` | Map with u32 length |
+| `0xE0`–`0xFF` | Integer -32 to -1 |
+
+## 6-bit strings
+
+Strings made only of `a`–`z`, `0`–`9`, `-`, and `_` pack six bits per character. The length sits in the low 5 bits of the tag.
+
+```text
+"user_id"  ->  0x40 | 7, seven bytes of packed 6-bit codes
+```
+
+JSON keys usually fall in that alphabet, so key names shrink well.
+
+## Homogeneous arrays
+
+An array of 16 or more unitless integers uses `0xDC`.
+
+```text
+0xDC | width | length(u32) | elements
+```
+
+`width` is 1, 2, 3, or 4, the smallest that fits every element. If every delta is under 128, the encoder switches to `0xDD` and stores zigzag variable-length deltas from the start, which compresses runs of IDs sharply.
+
+Arrays of only decimals also use `0xDC`, with `10` in the width slot to mark a run of doubles.
+
+## Number handling
+
+- Integers keep their precision. Values outside `u64` and `i64` are errors.
+- Decimals become doubles. The digit count of `decimal<P>` is lost in `.jsonbin`.
+
+## Read limits
+
+- Array length is capped at one million (`0xDC` and `0xDD`).
+- Trailing bytes after the value are an error.
+- An unknown tag is an error.
+
+<Note>
+`.jsonbin` exists to read JSON-equivalent values quickly. It does not preserve type annotations or units. Use `to_flashjson` for a lossless round trip.
+</Note>

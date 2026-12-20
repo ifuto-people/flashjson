@@ -1,0 +1,145 @@
+---
+title: "DS frames"
+description: "ASM, header, CRCs, TMR, interleaving, and Reed-Solomon."
+icon: "layer-group"
+---
+
+`ds_encode` and `ds_decode` carry `.jsonbin` fragments. The layout follows the ideas of CCSDS telemetry.
+
+```rust
+let frame = flashjson::ds_encode(3, b"abc", true)?;
+let (seq, payload) = flashjson::ds_decode(&frame)?;
+```
+
+## Layout
+
+```text
++--------+------------------+------------------+--------+
+|  ASM   |      header      |       body       |  FECF  |
+| 4 byte |      16 byte     | variable         | 4 byte |
++--------+------------------+------------------+--------+
+```
+
+With TMR enabled, the header repeats three times.
+
+```text
+ASM | header | header | header | body | FECF
+```
+
+## ASM
+
+The sync marker is four bytes.
+
+```text
+1A CF FC 1D
+```
+
+A receiver looks for an exact match, then retries allowing up to three bit errors (`hamming <= 3`), so a header damaged in its first bits still syncs.
+
+## Header
+
+Sixteen bytes.
+
+| offset | size | Contents |
+| --- | --- | --- |
+| 0 | 4 | ASM |
+| 4 | 1 | Version (`0x01`) |
+| 5 | 1 | Flags |
+| 6 | 2 | Sequence number (u16, little endian) |
+| 8 | 2 | Payload length (u16, little endian) |
+| 10 | 2 | Low 16 bits of the schema hash |
+| 12 | 2 | Reserved (0) |
+| 14 | 2 | HeaderCRC (u16, little endian) |
+
+### Flags
+
+| bit | Name | Meaning |
+| --- | --- | --- |
+| 0 | `FECF` | A trailing CRC32C is present |
+| 1 | `RS` | Reed-Solomon coded |
+| 5 | `ILV` | Interleaved |
+| 6 | `TMR` | Header triplicated |
+
+### Schema hash
+
+The first four bytes of the payload SHA-256 are read as a u32, and the low 16 bits go into the header.
+
+```rust
+let h = flashjson::sha256(payload);
+let tag = u32::from_le_bytes([h[0], h[1], h[2], h[3]]) as u16;
+```
+
+A receiver recomputes it from the decoded payload and compares, which catches a schema mismatch early.
+
+## HeaderCRC
+
+CRC-16/CCITT-FALSE over the first 14 header bytes, including the ASM. Initial value `0xFFFF`, polynomial `0x1021`, no reflection, no final XOR.
+
+```rust
+let crc = flashjson::ds_crc16(&header[..14]);
+```
+
+## FECF
+
+CRC-32C (Castagnoli) over the whole frame except the FECF itself. Initial value `0xFFFFFFFF`, polynomial `0x1EDC6F41` reflected as `0x82F63B78`, final XOR.
+
+```rust
+let fecf = flashjson::ds_crc32c(&frame_without_fecf);
+```
+
+With RS, the FECF is also checked against the re-encoded frame. Either match passes.
+
+## TMR
+
+The header is written three times and the receiver votes per byte.
+
+```text
+voted[i] = a[i] if a[i] == b[i] or a[i] == c[i] else b[i]
+```
+
+The result is accepted as TMR only when it starts with the ASM and the HeaderCRC validates. One damaged copy is recovered.
+
+## Interleaving
+
+Depth 4 reorders bytes to spread burst errors.
+
+```text
+input:  d0 d1 d2 d3 d4 d5 d6 d7
+output: d0 d4 d1 d5 d2 d6 d3 d7
+```
+
+The implementation writes a row-major matrix and reads it column-major. A length that is not a multiple of four is padded with zeros and trimmed on decode.
+
+## Reed-Solomon
+
+RS(255, 223): 223 data bytes and 32 parity bytes per block.
+
+- Field: GF(2^8), primitive polynomial `0x187` (x^8 + x^7 + x^2 + x + 1)
+- Generator roots: α^112 through α^143
+- Correction capacity: 16 bytes
+
+```text
+payload 223 bytes -> 255 bytes
+payload 446 bytes -> two blocks of 223+32
+```
+
+Payloads longer than 223 bytes are split and each block is coded independently. Decoding computes syndromes first; all zero returns the input. Otherwise Berlekamp-Massey finds the error locator, Chien search finds positions, and Forney computes values.
+
+More than 16 errors leave non-zero syndromes and return an error. Corrupt data is never returned silently.
+
+## Decode steps
+
+1. Find the ASM (up to three bit errors allowed).
+2. Read the flags. If TMR, vote across the three headers.
+3. Validate the HeaderCRC.
+4. Derive the body length. RS uses `223+32` units; ILV rounds up to a multiple of four.
+5. Undo interleaving.
+6. Decode Reed-Solomon.
+7. Validate the FECF.
+8. Return the payload.
+
+## Limits
+
+- Payloads are capped at 4096 bytes; longer input fails with `ErrorKind::Limit`.
+- The sequence number is u16. Wraparound is the caller's concern.
+- This frame is not the internal `.jsonbin` layout. It is the outer container for sending fragments.

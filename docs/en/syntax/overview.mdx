@@ -1,0 +1,81 @@
+---
+title: "Syntax overview"
+description: "Read order, differences from plain JSON, and the two output paths."
+icon: "code"
+---
+
+A FlashJson document starts with directives (`@...`), followed by a value. With no directives, it is read as plain JSON.
+
+```text
+@strict
+@profile.core
+{"a": 1 as int32}
+```
+
+## Read order
+
+1. Directives at the head build the configuration.
+2. The rest is read as a value.
+3. Type annotations and modifiers are evaluated.
+4. Anchors and patches are applied.
+
+## Differences from plain JSON
+
+| Feature | Default | Directive |
+| --- | --- | --- |
+| Comments | Rejected | `@allow_comments` |
+| Trailing comma | Rejected | `@trailing_comma.true` |
+| Digit separators `1_000` | Allowed | `@compat.json` rejects |
+| Hex, binary, octal | Allowed | `@compat.json` rejects |
+| Single quotes | Rejected | `@allow_single_quotes` |
+| Raw strings `r"..."` | Allowed | `@compat.json` rejects |
+| Multiline strings | Allowed | `@compat.json` rejects |
+| Unquoted keys | Rejected | `@allow_unquoted_keys` |
+| `NaN` / `Infinity` | Rejected | `@allow_nan` / `@allow_inf` |
+| Duplicate keys | Error | `@duplicate_keys.overwrite` |
+| Leading BOM | Rejected | `@encoding.utf8-strict.bom.deleteuse` |
+
+## Two output paths
+
+- `to_json` returns plain JSON. Units and modifiers are dropped.
+- `to_flashjson` keeps the FlashJson representation, including modifiers such as `immutable`.
+
+```rust
+let doc = flashjson::from_str("@no-as-any\n3000ms")?;
+assert_eq!(doc.to_json()?, "3000ms");
+assert_eq!(doc.to_flashjson()?, "3000ms");
+```
+
+## Canonicalization
+
+`@canonical.jcs` sorts keys and shortens numbers per RFC 8785. It is available only in the Sec profile.
+
+```text
+@profile.sec
+@canonical.jcs
+{"b": 1, "a": 2}
+```
+
+## Directive shape
+
+Directives take the form `@name`, `@name.value`, or `@name.value.value`. Some boolean directives accept the bare form and treat it as `true`.
+
+```text
+@allow_comments
+@allow_comments.false
+@max_depth.128
+@compress.zstd
+```
+
+## Multiple files
+
+`@import` pulls in another file, resolved against `base_dir`.
+
+```text
+@import "common.json"
+{"own": 1}
+```
+
+<Warning>
+`@import` and `@allow_env` are dangerous with untrusted input. Both are off by default.
+</Warning>

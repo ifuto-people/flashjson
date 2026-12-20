@@ -1,0 +1,156 @@
+---
+title: "Elenco delle direttive"
+description: "Tutte le direttive @ che il nucleo comprende."
+icon: "sliders"
+---
+
+Le direttive si scrivono `@nome` o `@nome.valore` prima di un valore. Se la stessa direttiva compare due volte, vince l'ultima.
+
+## Modalità
+
+| Direttiva | Effetto |
+| --- | --- |
+| `@strict` | Ogni valore richiede un'annotazione di tipo |
+| `@no-as-any` | Vieta `as any` |
+| `@warn_only` | Trasforma gli errori in avvisi |
+| `@binparse` | Abbassa il documento alla forma binaria al caricamento |
+| `@strict_interop` | Applica il pacchetto di interoperabilità stretta (Sec) |
+| `@compat.json` | Accetta solo JSON normale |
+| `@compat.json5` | Accetta la superficie JSON5 |
+| `@profile.core` | Solo tipi di base |
+| `@profile.full` | Tutto (predefinito) |
+| `@profile.sec` | Direttive e tipi di sicurezza |
+| `@profile.ml` | Tipi matrice e tensore |
+
+## Lessico
+
+| Direttiva | Predefinito | Effetto |
+| --- | --- | --- |
+| `@allow_comments` | No | Consente `//` e `/* */` |
+| `@deny_comments` | - | Disattiva i commenti |
+| `@allow_multiline_str` | Sì | Stringhe multiriga |
+| `@allow_raw_str` | Sì | `r"..."` |
+| `@allow_num_sep` | Sì | `1_000` |
+| `@allow_hex_bin_oct` | Sì | `0xFF`, `0b1010`, `0o10` |
+| `@allow_unquoted_keys` | No | `{a: 1}` |
+| `@allow_single_quotes` | No | `'...'` |
+| `@allow_nan` | No | `NaN` |
+| `@allow_inf` | No | `Infinity` |
+| `@normalize_neg_zero` | No | `-0` diventa `0` |
+| `@trailing_comma.true` | No | Virgole finali |
+
+## Numeri e tipi
+
+| Direttiva | Valore |
+| --- | --- |
+| `@overflow.reject` | Errore (predefinito) |
+| `@overflow.clamp` | Limita |
+| `@overflow.promote` | Promuove |
+| `@overflow.wrap` | Avvolge |
+| `@rounding.half-up` | Arrotonda a metà per eccesso |
+| `@rounding.half-even` | Arrotondamento bancario |
+| `@rounding.ceil` / `floor` / `reject` | Eccesso, difetto, rifiuto |
+| `@endian.little` / `big` | Ordine dei byte nel binario |
+| `@target_arch.64bit` / `32bit` / `wasm` | Base della larghezza |
+| `@units.strict` | Rifiuta unità sconosciute |
+
+## Stringhe e Unicode
+
+| Direttiva | Valore |
+| --- | --- |
+| `@encoding.utf8` | Predefinito |
+| `@encoding.utf8-strict` | Rifiuta UTF-8 non valido |
+| `@encoding.utf8-strict.bom.reject` | Rifiuta il BOM |
+| `@encoding.utf8-strict.bom.deleteuse` | Elimina il BOM in lettura |
+| `@encoding.utf8-printable` | Rifiuta caratteri di controllo |
+| `@encoding.ascii` | Solo ASCII |
+| `@unicode_norm.off` / `nfc` / `nfd` / `nfkc` | Normalizzazione |
+| `@escape_policy.canonical_decode` | Escape minimo |
+| `@escape_policy.no_redundant` | Rimuove escape ridondanti |
+
+## Chiavi e duplicati
+
+| Direttiva | Valore |
+| --- | --- |
+| `@duplicate_keys.deny` | Errore (predefinito) |
+| `@duplicate_keys.overwrite` | Vince l'ultima |
+| `@duplicate_keys.firstkey` | Vince la prima |
+| `@key_case.sensitive` | Predefinito |
+| `@key_case.insensitive_deny` | Rifiuta chiavi che differiscono solo per maiuscole (Sec) |
+
+## Limiti
+
+| Direttiva | Predefinito |
+| --- | --- |
+| `@max_depth` | 64 (`off` per illimitato) |
+| `@max_size` | 10MiB (`off` per illimitato) |
+| `@max_array_len` | Illimitato |
+| `@max_string_len` | Illimitato |
+| `@max_anchor_depth` | 4 |
+| `@max_alias_expansions` | 128 |
+| `@max_range_elems` | 65536 |
+
+## Sicurezza (richiede `@profile.sec`)
+
+| Direttiva | Effetto |
+| --- | --- |
+| `@ban_proto_keys.true` | Rifiuta chiavi come `__proto__` |
+| `@ban_bidi_controls.true` | Rifiuta controlli bidirezionali |
+| `@bidi_policy.keys_only` | Solo chiavi (predefinito) |
+| `@bidi_policy.reject_all` | Rifiuta anche nei valori |
+| `@bidi_policy.allow` | Non rifiutare |
+| `@redact_secrets` | Maschera i segreti nei log |
+| `@canonical.jcs` | Normalizza secondo RFC 8785 |
+| `@unpaired_surrogate.reject` | Rifiuta surrogati isolati |
+| `@unpaired_surrogate.replace_fffd` | Sostituisce con U+FFFD |
+| `@map_semantics.isolated` / `host_object` | Semantica delle mappe |
+| `@require.container_types.true` | Richiede tipi contenitore |
+| `@require.explicit_null.true` | Richiede null esplicito |
+
+## Struttura e file
+
+| Direttiva | Effetto |
+| --- | --- |
+| `@type.NAME = tipo` | Alias di tipo |
+| `@deltype.NAME` | Rimuove un alias |
+| `@import "file.json"` | Include un altro file |
+| `@version.1.2.3` | Versione del documento |
+| `@language.it` | Lingua del documento |
+| `@stream.ndjson` | Legge JSON delimitato da righe |
+| `@stream.json_seq` | Legge una sequenza RFC 7464 |
+| `@diff` + `patch` | Applica una patch |
+| `@assert(espressione)` | Asserisce dentro un contenitore |
+
+## Binario ed esecuzione
+
+| Direttiva | Effetto |
+| --- | --- |
+| `@binparse` | Abbassa alla forma binaria al caricamento |
+| `@compress.auto` | Prova tutti e tre, tiene il più corto (predefinito) |
+| `@compress.none` / `zstd` / `lz4` / `deflate` | Fissa uno |
+| `@can_immutable` | Consente il modificatore `immutable` |
+| `@zero_copy` | Evita copie dove possibile |
+| `@allow_env` | Consente `$env("NAME")` |
+
+## Dentro i contenitori
+
+`@brc.*` applica modificatori all'elemento che segue dentro un oggetto o un array.
+
+```text
+@strict
+{
+@brc.as.int32
+"a": 1, "b": 2
+}
+```
+
+| Direttiva | Effetto |
+| --- | --- |
+| `@brc.as.tipo` | Tipo per l'elemento successivo |
+| `@brc.immutable` / `deimmutable` | Imposta o toglie immutabile |
+| `@brc.logmask` | Maschera di log (Sec) |
+| `@brc.derct` | Toglie per gli elementi successivi |
+| `@brc.closed` | Rifiuta chiavi sconosciute |
+| `@brc.unique` | Rifiuta duplicati |
+| `@brc.ordered` | Conserva l'ordine |
+| `@brc.sorted` / `.asc` / `.desc` | Richiede ordinamento |

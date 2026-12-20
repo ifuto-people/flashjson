@@ -4,22 +4,22 @@ description: "JSON 및 .jsonbin을 다루는 파서. 타입 주석, 정규화, �
 icon: "bolt"
 ---
 
-FlashJson은 JSON 상위 호환 텍스트(`.json`)와 기계가 바로 읽을 수 있는 바이너리(`.jsonbin`)를 다루는 파서입니다. Rust 구현이 본체이며, Python과 JavaScript에는 JSON과 `.jsonbin`의 읽기/쓰기만 담당하는 구현이 있습니다.
+FlashJson은 JSON 상위 호환 텍스트(`.json`)와 기계가 바로 읽는 바이너리(`.jsonbin`)를 다루는 파서입니다. Rust 구현이 본체이며, Python과 JavaScript에는 JSON과 `.jsonbin`의 읽기/쓰기만 담당하는 구현이 있습니다.
 
 **Source Available.** 소스는 읽을 수 있지만 오픈 소스는 아닙니다. 공개된 그대로 사용할 수 있습니다. Core의 개변과 개변판의 재배포는 할 수 없습니다. 전문은 `LICENSE`에 있습니다.
 
 <Columns cols={2}>
-  <Card title="구문" icon="code" href="/syntax">
+  <Card title="빠른 시작" icon="play" href="/ko/quickstart">
+    첫 한 줄을 실행합니다.
+  </Card>
+  <Card title="구문" icon="code" href="/ko/syntax/overview">
     일반 JSON에 무엇을 더할 수 있는지.
   </Card>
-  <Card title="바이너리 형식" icon="binary" href="/binary">
+  <Card title="바이너리 형식" icon="binary" href="/ko/binary/jsonbin">
     FJSN 헤더, JustPack, DS 프레임.
   </Card>
-  <Card title="API" icon="square-terminal" href="/api">
-    Rust, Python, JavaScript, 그 외.
-  </Card>
-  <Card title="내부 구조" icon="sitemap" href="/internals">
-    모듈, 압축, 보안, 테스트.
+  <Card title="Extension API" icon="puzzle-piece" href="/ko/extensions/overview">
+    파서와 타입을 추가하는 입구.
   </Card>
 </Columns>
 

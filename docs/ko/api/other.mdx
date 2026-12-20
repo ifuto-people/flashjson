@@ -1,0 +1,49 @@
+---
+title: "그 외 언어"
+description: "Go, C, C++, C#, Java, PHP, Swift 구현."
+icon: "code-branch"
+---
+
+`libs/`에 읽기 전용 구현이 있습니다. 모두 JSON과 `.jsonbin`을 읽지만 타입 주석은 평가하지 않습니다.
+
+| 언어 | 위치 | 내용 |
+| --- | --- | --- |
+| Go | `libs/go` | 읽기와 테스트 |
+| C | `libs/c` | 헤더와 소스 |
+| C++ | `libs/cpp` | 헤더만 |
+| C# | `libs/csharp` | 읽기와 `.jsonbin` |
+| Java | `libs/java` | 단일 파일 |
+| PHP | `libs/php` | 읽기와 `.jsonbin` |
+| Swift | `libs/swift` | 읽기 |
+
+## 공통 검증
+
+`target/`의 golden 파일을 각 언어 테스트가 읽어 Rust 구현과 같은 값인지 확인합니다.
+
+| 파일 | 압축 |
+| --- | --- |
+| `golden.jsonbin` | 무압축 |
+| `golden.zstd.jsonbin` | zstd |
+| `golden.lz4.jsonbin` | LZ4 |
+| `golden.deflate.jsonbin` | deflate |
+
+```bash
+cargo test --test cross
+```
+
+이 테스트가 golden을 기록합니다. 언어별 테스트는 읽기만 합니다.
+
+## 언어별 실행
+
+```bash
+go test ./libs/go
+dotnet run --project libs/csharp
+javac libs/java/FlashJson.java
+php libs/php/test_flashjson.php
+swift build --package-path libs/swift
+```
+
+## 지원하지 않는 것
+
+- 쓰기(`.jsonbin` 생성)는 Rust, Python, JavaScript만 됩니다.
+- Extension API는 Rust 전용입니다.

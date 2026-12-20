@@ -1,0 +1,166 @@
+---
+title: "アドオンの書き方"
+description: "ミドルウェア、検証、整形、シリアライザ、エラーの実例。"
+icon: "book-open"
+---
+
+## ミドルウェア
+
+読み込みの前後に割り込めます。`read` は生のテキストを受け取り、置き換えるか素通しするかを返します。
+
+```rust
+use flashjson::ext::{MwAction, MwFn, MwInput};
+use flashjson::Error;
+
+struct StripBom;
+
+impl MwFn for StripBom {
+    fn read(&self, input: MwInput<'_>) -> Result<MwAction, Error> {
+        match input.src.strip_prefix('\u{FEFF}') {
+            Some(rest) => Ok(MwAction::Replace(rest.to_string())),
+            None => Ok(MwAction::Continue),
+        }
+    }
+
+    fn write(&self, text: &str) -> Result<String, Error> {
+        Ok(text.to_string())
+    }
+}
+```
+
+`write` は出力側です。整形結果を受け取って、必要なら書き換えます。
+
+## パーサ
+
+入力を見て、自分の形式なら `Some` を返します。
+
+```rust
+api.parser_fn(
+    |src| src.starts_with("%%echo "),
+    |src, _| {
+        let rest = src.trim_start_matches("%%echo ").trim();
+        Ok(flashjson::Node::new(
+            flashjson::NodeKind::Str(rest.to_string()),
+            flashjson::Span::new(0, rest.len() as u32),
+        ))
+    },
+);
+```
+
+## 検証
+
+解析が終わったあとに木全体を検査します。複数のアドオンが登録されている場合、登録順に呼ばれます。
+
+```rust
+api.validator(|node: &flashjson::Node| {
+    if matches!(node.kind, flashjson::NodeKind::Array(_)) {
+        return Err(flashjson::Error::bare(
+            flashjson::ErrorKind::Ext,
+            "配列は許可されません",
+        ));
+    }
+    Ok(())
+});
+```
+
+## 整形
+
+`formatter("json", ...)` のように組み込みの名前を指定すると、標準の出力を差し替えられます。
+
+```rust
+api.formatter("json", |node: &flashjson::Node, _: &flashjson::EmitOpts| {
+    Ok("/* custom */ null".to_string())
+});
+```
+
+## クエリ
+
+```rust
+api.query("pick", |node: &flashjson::Node, expr: &str| {
+    if let flashjson::NodeKind::Object(es) = &node.kind {
+        if let Some((_, v)) = es.iter().find(|(k, _)| k == expr) {
+            return Ok(v.clone());
+        }
+    }
+    Err(flashjson::Error::bare(flashjson::ErrorKind::Ext, "キーがありません"))
+});
+```
+
+## 変換
+
+```rust
+api.converter("lines", |node: &flashjson::Node, _: &str| match &node.kind {
+    flashjson::NodeKind::Str(s) => Ok(s.as_bytes().to_vec()),
+    _ => Err(flashjson::Error::bare(flashjson::ErrorKind::Ext, "文字列が必要です")),
+});
+```
+
+## シリアライザ
+
+`SerFn` は `encode` と `decode` の両方を実装します。
+
+```rust
+struct BlobSer;
+
+impl flashjson::ext::SerFn for BlobSer {
+    fn encode(&self, node: &flashjson::Node) -> Result<Vec<u8>, flashjson::Error> {
+        match &node.kind {
+            flashjson::NodeKind::Str(s) => {
+                let mut out = b"BLOB".to_vec();
+                out.extend_from_slice(s.as_bytes());
+                Ok(out)
+            }
+            _ => Err(flashjson::Error::bare(
+                flashjson::ErrorKind::Ext,
+                "文字列が必要です",
+            )),
+        }
+    }
+
+    fn decode(&self, bytes: &[u8]) -> Result<flashjson::Node, flashjson::Error> {
+        if !bytes.starts_with(b"BLOB") {
+            return Err(flashjson::Error::bare(
+                flashjson::ErrorKind::Ext,
+                "BLOB ではありません",
+            ));
+        }
+        let s = std::str::from_utf8(&bytes[4..]).unwrap();
+        Ok(flashjson::Node::new(
+            flashjson::NodeKind::Str(s.into()),
+            flashjson::Span::new(0, 0),
+        ))
+    }
+}
+```
+
+## 最適化
+
+解析直後に木を書き換えます。検証より先に走ります。
+
+```rust
+api.optimizer(|node: &mut flashjson::Node| {
+    if let flashjson::NodeKind::Str(s) = &node.kind {
+        let t = s.trim().to_string();
+        node.kind = flashjson::NodeKind::Str(t);
+    }
+    Ok(())
+});
+```
+
+## エラーハンドラ
+
+アドオン内で出たエラーを書き換えられます。`ErrorKind::Ext` 以外の種類に変えると、コアのエラーとして扱われます。
+
+```rust
+api.error_handler(|e: flashjson::Error| {
+    if e.message.contains("配列は許可されません") {
+        flashjson::Error::bare(flashjson::ErrorKind::Ext, "array.denied")
+    } else {
+        e
+    }
+});
+```
+
+## 登録順
+
+アドオンは `install` した順に並びます。パーサは先に登録されたものから試され、最初に `sniff` が真を返したものが使われます。検証と最適化は全アドオン分が順に走ります。

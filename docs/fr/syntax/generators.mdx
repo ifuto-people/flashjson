@@ -1,0 +1,63 @@
+---
+title: "Générateurs"
+description: "Des valeurs produites sur place par une expression ;."
+icon: "wand-magic-sparkles"
+---
+
+`;nom(...)` produit une valeur. La génération a lieu pendant la lecture.
+
+```text
+{"id": ;uuid(), "at": ;now()}
+```
+
+## Liste
+
+| Expression | Résultat |
+| --- | --- |
+| `;random(...)` | Nombre aléatoire |
+| `;pick(...)` / `;choice(...)` | Choix parmi des candidats |
+| `;uuid()` | UUID v4 |
+| `;ulid()` | ULID |
+| `;nanoid()` | Identifiant court |
+| `;hex(n)` | Octets hexadécimaux |
+| `;base64(n)` | Octets Base64 |
+| `;bytes(n)` | Tableau d'octets |
+| `;bool()` / `;coin()` | Booléen |
+| `;roll(...)` | Dé |
+| `;now()` | Heure courante |
+| `;upper(s)` / `;lower(s)` / `;trim(s)` | Transformation de chaîne |
+| `;len(x)` | Longueur |
+| `;concat(...)` | Concatène |
+| `;repeat(s, n)` | Répète |
+| `;join(xs, sep)` | Joint |
+| `;substr(s, start, len)` | Sous-chaîne |
+| `;replace(s, from, to)` | Remplace |
+| `;clamp(x, lo, hi)` | Ramène dans la plage |
+| `;abs(x)` | Valeur absolue |
+| `;min(...)` / `;max(...)` | Minimum, maximum |
+| `;sum(...)` | Somme |
+| `;floor(x)` / `;ceil(x)` | Arrondi bas, haut |
+| `;pow(x, n)` | Puissance |
+| `;sha256(x)` | Hachage |
+| `;env(NAME)` | Variable d'environnement |
+
+## Formats de temps
+
+`;now()` accepte un format.
+
+```text
+{"s": ;now(s), "ms": ;now(ms), "us": ;now(us)}
+{"rfc": ;now(rfc3339), "rfcms": ;now(rfc3339ms), "date": ;now(date)}
+```
+
+## Reproductibilité
+
+`;random` et ses voisins acceptent une graine. Une graine fixe donne la même séquence.
+
+```text
+{"n": ;random(seed=42, 1..=100)}
+```
+
+## Cache
+
+Un document contenant un générateur est volatile et exclu du cache de `@binparse`, car le résultat peut changer à chaque lecture.

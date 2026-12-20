@@ -1,0 +1,61 @@
+---
+title: "Compression"
+description: "zstd, LZ4, and deflate, and how one is chosen."
+icon: "file-zipper"
+---
+
+`.jsonbin` payloads are compressed with one of three codecs. All three are implemented inside the core with no external crates.
+
+## Compression IDs
+
+| ID | Method | Implementation |
+| --- | --- | --- |
+| `0` | None | As-is |
+| `1` | zstd | Raw blocks only |
+| `2` | LZ4 | Block format |
+| `3` | deflate | Raw deflate |
+
+## Automatic choice
+
+The default is `@compress.auto`. It tries LZ4, deflate, then zstd, and keeps the shortest.
+
+```rust
+let packed = flashjson::to_jsonbin(&doc)?;
+```
+
+LZ4 tends to win on small inputs and zstd on large ones. If none beats the input, ID `0` is used.
+
+## Pinning
+
+```rust
+let packed = flashjson::to_jsonbin_with(&doc, 1)?; // zstd
+```
+
+A directive works too.
+
+```text
+@compress.lz4
+{"a":1}
+```
+
+## zstd
+
+Follows the zstd frame layout: the `0x28B5 0x2AFD` magic, a frame header, and raw blocks. No dictionaries. Blocks are capped at 128KiB.
+
+## LZ4
+
+LZ4 block format: a 4-byte token (4 bits literal length, 4 bits match length) and a 2-byte offset. The rule that a block ends with a final literal run is respected.
+
+## deflate
+
+RFC 1951 raw deflate. The decoder reads fixed and dynamic Huffman; the encoder writes fixed Huffman. No zlib header (RFC 1950).
+
+## Decode limits
+
+- The decompressed length must match the header. ID `0` is checked strictly.
+- The decompressed length is capped at 64MiB.
+- A corrupt stream fails with `ErrorKind::Binary`. Nothing is partially recovered.
+
+## Other implementations
+
+Python and JavaScript read and write all three. Go, C, C++, C#, Java, PHP, and Swift read only. Each language's tests read the golden files (`target/golden.zstd.jsonbin` and friends) to confirm the implementations agree.

@@ -1,0 +1,103 @@
+---
+title: "Ancres et patches"
+description: "Réutilisation de valeurs, environnement, patches et assertions."
+icon: "link"
+---
+
+## Ancres
+
+`&nom` définit une valeur et `*nom` la référence.
+
+```text
+@no-as-any
+{
+  "base": &cpu { "mem": 16 },
+  "gpu": { ...*cpu, "gpus": 4 }
+}
+```
+
+`...*cpu` étale un objet. En cas de collision, la valeur suivante gagne.
+
+Un cycle est une erreur. La profondeur et le nombre d'expansions sont plafonnés par `@max_anchor_depth` et `@max_alias_expansions`.
+
+## Environnement
+
+`$env("NAME")` lit une variable d'environnement. Désactivé par défaut, il faut `@allow_env`.
+
+```text
+@allow_env.true
+{"port": $env("PORT", 8080)}
+```
+
+Le second argument est la valeur par défaut. À l'abaissement en binaire, la valeur par défaut est utilisée si présente, sinon `null`.
+
+## Patches
+
+`@diff` active un bloc `patch`.
+
+```text
+@diff
+@no-as-any
+{"timeout": 1, "tags": ["a"]}
+patch {
+  set "timeout" = 5;
+  del "old";
+  append "tags" = "prod";
+}
+```
+
+| Opération | Signification |
+| --- | --- |
+| `set <ptr> = valeur` | Remplace |
+| `del <ptr>` | Supprime |
+| `append <ptr> = valeur` | Ajoute à un tableau |
+
+Les pointeurs sont du JSON Pointer. `move`, `copy` et `test` ne sont pas implémentés.
+
+## Assertions
+
+`@assert(expression)` dans un conteneur vérifie une condition à cet endroit.
+
+```text
+@no-as-any
+{
+@assert(1 + 1 == 2)
+"a": 1
+}
+```
+
+Une condition fausse échoue avec `ErrorKind::Assert`.
+
+## Modificateurs
+
+Les modificateurs suivent une valeur, séparés par des virgules.
+
+```text
+[14 as int8, immutable, 20 as int8]
+```
+
+| Modificateur | Effet |
+| --- | --- |
+| `immutable` | Marque immuable (nécessite `@can_immutable`) |
+| `logmask` | Masque toute la valeur (Sec) |
+| `logmask.partial<N>` | Garde les N derniers caractères (Sec) |
+| `logmask.hash` | Remplace par un hachage (Sec) |
+| `debrc.immutable` / `debrc.logmask` | Retire un réglage collectif |
+| `trim` | Retire les espaces |
+| `to_lower` / `to_upper` | Change la casse |
+| `deprecated("motif")` | Marque comme obsolète |
+| `default(valeur)` | Valeur par défaut |
+
+Sans `@can_immutable`, `immutable` est une erreur. L'immuabilité est opt-in pour ne pas surprendre un appelant qui compte réécrire.
+
+## Commentaires de documentation
+
+Une ligne `///` devient le commentaire de la valeur suivante.
+
+```text
+@no-as-any
+/// timeout in milliseconds
+{"ms": 1}
+```
+
+Se lit via `node.doc`.

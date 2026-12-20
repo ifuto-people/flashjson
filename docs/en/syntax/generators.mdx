@@ -1,0 +1,63 @@
+---
+title: "Generators"
+description: "Values produced in place by a ; expression."
+icon: "wand-magic-sparkles"
+---
+
+`;name(...)` produces a value. Generation happens during the read.
+
+```text
+{"id": ;uuid(), "at": ;now()}
+```
+
+## Reference
+
+| Expression | Result |
+| --- | --- |
+| `;random(...)` | Random number |
+| `;pick(...)` / `;choice(...)` | Pick from candidates |
+| `;uuid()` | UUID v4 |
+| `;ulid()` | ULID |
+| `;nanoid()` | Short id |
+| `;hex(n)` | Hex bytes |
+| `;base64(n)` | Base64 bytes |
+| `;bytes(n)` | Byte array |
+| `;bool()` / `;coin()` | Boolean |
+| `;roll(...)` | Dice |
+| `;now()` | Current time |
+| `;upper(s)` / `;lower(s)` / `;trim(s)` | String transform |
+| `;len(x)` | Length |
+| `;concat(...)` | Concatenate |
+| `;repeat(s, n)` | Repeat |
+| `;join(xs, sep)` | Join |
+| `;substr(s, start, len)` | Substring |
+| `;replace(s, from, to)` | Replace |
+| `;clamp(x, lo, hi)` | Clamp |
+| `;abs(x)` | Absolute value |
+| `;min(...)` / `;max(...)` | Min, max |
+| `;sum(...)` | Sum |
+| `;floor(x)` / `;ceil(x)` | Round down, up |
+| `;pow(x, n)` | Power |
+| `;sha256(x)` | Hash |
+| `;env(NAME)` | Environment variable |
+
+## Time formats
+
+`;now()` takes a format.
+
+```text
+{"s": ;now(s), "ms": ;now(ms), "us": ;now(us)}
+{"rfc": ;now(rfc3339), "rfcms": ;now(rfc3339ms), "date": ;now(date)}
+```
+
+## Reproducibility
+
+`;random` and friends accept a seed. A fixed seed gives the same sequence.
+
+```text
+{"n": ;random(seed=42, 1..=100)}
+```
+
+## Caching
+
+A document containing a generator is treated as volatile and is excluded from the `@binparse` cache, because the result can differ on every read.

@@ -1,0 +1,143 @@
+---
+title: "Littéraux et nombres"
+description: "Précision, unités, étiquettes de chaîne, null et plages."
+icon: "input-numbers"
+---
+
+## Nombres
+
+Les entiers ont une précision arbitraire. Une valeur comme `9007199254740993`, qu'un double ne peut pas contenir, reste un entier.
+
+```text
+9007199254740993
+```
+
+Les décimaux restent décimaux et ne sont arrondis qu'au besoin. L'arrondi dépend d'une directive.
+
+| Directive | Comportement |
+| --- | --- |
+| `@rounding.half-up` | Arrondi à la moitié supérieure |
+| `@rounding.half-even` | Arrondi bancaire |
+| `@rounding.ceil` / `floor` | Vers le haut ou le bas |
+| `@rounding.reject` | Refuse les valeurs non représentables (défaut) |
+
+Le traitement hors plage dépend de `@overflow`.
+
+| Directive | Comportement |
+| --- | --- |
+| `@overflow.reject` | Erreur (défaut) |
+| `@overflow.clamp` | Ramène dans la plage |
+| `@overflow.promote` | Promeut vers un type plus large |
+| `@overflow.wrap` | Boucle |
+
+## Notation numérique
+
+```text
+1_000_000       // séparateurs (acceptés, refusés par @compat.json)
+0xFF 0b1010 0o10 // hexadécimal, binaire, octal (acceptés)
+-0              // normalisé en 0 avec @normalize_neg_zero
+1e-7            // exposant
+```
+
+## Unités
+
+L'unité suit le nombre sans espace.
+
+```text
+3000ms
+16GiB
+36.5C
+```
+
+`12as` et `12foo` sont des erreurs : le mot final n'est pas une unité. Les unités inconnues peuvent être refusées avec `@units.strict`.
+
+## Chaînes
+
+```text
+"plain"
+'guillemets simples'  // @allow_single_quotes
+r"C:\\Users\\name"    // chaîne brute (acceptée)
+```
+
+## Étiquettes de chaîne
+
+Une étiquette avant la chaîne en valide le contenu.
+
+```text
+sha256"e3b0c442..."
+semver"1.2.3"
+email"a@example.com"
+ipv4"127.0.0.1"
+ipv6"::1"
+color"#AbC"
+ulid"01ARZ3NDEKTSV4RRFFQ69G5FAV"
+dur"PT1H"
+hex"dead_beef"
+b64"aGVsbG8="
+re"^[a-z]+$"
+d"123.45"
+t"2026-12-19T12:54:31+09:00"
+u"550e8400-e29b-41d4-a716-446655440000"
+```
+
+| Étiquette | Contrôle | Normalisation |
+| --- | --- | --- |
+| `sha256` | 64 chiffres hexadécimaux | Minuscules |
+| `semver` | SemVer 2.0 | Aucune |
+| `email` | RFC 5322 simplifiée | Aucune |
+| `ipv4` / `ipv6` | Adresse valide | Aucune |
+| `color` | `#rgb` ou `#rrggbb` | Minuscules |
+| `ulid` | 26 caractères Crockford Base32 | Majuscules |
+| `dur` | Durée ISO 8601 ou forme courte | Aucune |
+| `hex` | Hexadécimal de longueur paire | Retire `_` |
+| `b64` | Base64 | Aucune |
+| `re` | Compile dans le moteur interne | Aucune |
+| `d` | Décimal | Devient un Decimal |
+| `t` | RFC 3339 | Aucune |
+| `u` | UUID | Minuscules |
+
+## null
+
+`null` est `null`. Attacher un type produit un null typé, avec un motif.
+
+```text
+null.str(redacted)
+```
+
+`null as int32` est une erreur, car null ne peut pas habiter `int32`. Pour typer un null, on écrit `null.int32`.
+
+## Booléens et valeurs spéciales
+
+`true` et `false` sont toujours disponibles. `NaN` et `Infinity` sont refusés par défaut et s'activent avec `@allow_nan` et `@allow_inf`.
+
+## Plages
+
+`..=` développe une plage d'entiers sur place.
+
+```text
+@no-as-any
+0..=100 step 10
+```
+
+Sans `step`, le pas vaut 1. Le nombre d'éléments est plafonné par `@max_range_elems` (65536 par défaut).
+
+## Coalescence
+
+`??` renvoie le côté droit quand le gauche est `null`.
+
+```text
+@no-as-any
+null ?? 7
+```
+
+## Commentaires de documentation
+
+Une ligne `///` devient le commentaire de documentation de la valeur qui suit.
+
+```text
+@no-as-any
+/// timeout in milliseconds
+{"ms": 1}
+```
+
+Se lit via `node.doc`.

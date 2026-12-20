@@ -1,0 +1,172 @@
+---
+title: "Types"
+description: "Annotations, profiles, integers, strings, structures, constraints, and domain types."
+icon: "shapes"
+---
+
+Types are written `value as type`. With `@strict`, every value needs one.
+
+```text
+@strict
+{"id": 1 as int32, "name": "x" as str}
+```
+
+## Profiles
+
+Types are split into four tiers. `@profile.core` allows only the basics.
+
+| Profile | Contents |
+| --- | --- |
+| `core` | `int8` to `int128`, floats, `bool`, `str`, arrays, `map`, `range` |
+| `full` | The above plus currency, geography, time, colour, identifiers |
+| `sec` | `secret`, `tainted`, `encrypted`, `signed` |
+| `ml` | `matrix`, `tensor`, `bf16`, `complex`, `quaternion`, `dual` |
+
+Using a type outside the active profile is an error.
+
+## Integers
+
+```text
+int8 int16 int32 int64 int128
+uint8 uint16 uint32 uint64 uint128
+i8 i16 i32 i64 i128
+u8 u16 u32 u64 u128
+```
+
+## Floats
+
+```text
+f16 f32 f64 f128
+bf16
+decimal<P>        // P decimal digits
+```
+
+## Boolean and special
+
+```text
+bool tristate null void never any unknown option<T>
+```
+
+`tristate` accepts `true`, `false`, and `null`. `never` holds no value at all.
+
+## Strings
+
+```text
+str string nonempty_string char ascii_char grapheme ascii cstring
+printable_string ia5_string numeric_string regex
+semver calver slug oid
+json_pointer json_path
+bcp47 iso3166_1 iso4217 e164 iban isbn issn
+hex base64 base64url base32 base58 bcd
+sha256 sha512 blake3
+uuid uuid_v4 uuid_v6 uuid_v7 ulid nanoid ksuid objectid pg_lsn
+ipv4 ipv6 ip cidr inet mac_addr mac_addr8
+url uri urn domain email jwt mime
+unix_path win_path filepath
+date time time32 time64 rfc3339 rfc3339_nano datetime
+duration interval_ym interval_ds iso8601_interval iso8601_repeat
+timezone cron geohash wkt color_hex rational
+```
+
+## Structures
+
+```text
+array<T> fixed_array<T, N> set<T> tuple<A, B>
+map<K, V> ordered_map<K, V> dict_encoded<K, V>
+object bytes byte
+bitint<N> ubitint<N> bitfield<N> flags<N>
+fixed<N> result<T, E> union<A, B>
+json_patch brand<T, "name"> byte_len<N>
+```
+
+## Constraints
+
+Constraints chain with `and`.
+
+```text
+@strict
+25 as int32 and range<0, 120>
+```
+
+| Type | Meaning |
+| --- | --- |
+| `range<lo, hi>` | Range |
+| `len<n>` | Length |
+| `enum<A, B>` | Enumeration |
+| `const<value>` | Fixed value |
+| `match<regex>` | Regex match |
+| `starts_with<s>` / `ends_with` / `contains` | Affix and substring |
+| `multiple_of<n>` | Multiple |
+| `positive` / `negative` / `non_negative` | Sign |
+| `finite` / `even` / `odd` | Finite, parity |
+| `unique` / `sorted` / `contains_elem` | Array checks |
+
+## Numeric domains
+
+```text
+port timestamp_s timestamp_ms timestamp_us timestamp_ns
+lat lon probability logprob basis_points angle_rad angle_deg
+money currency nf4 int2 ternary
+```
+
+## Geography and geometry
+
+```text
+geopoint geojson_point geojson_polygon geojson_feature
+```
+
+## Colour
+
+```text
+color_rgb color_rgba color_hsl color_oklch color_srgb color_linear
+```
+
+## Identifiers and codes
+
+```text
+isin lei bic_swift dicom_uid snowflake_id minkey maxkey
+ed25519_pubkey ed25519_sig merkle_root trace_id span_id
+smpte_timecode rational_fps
+```
+
+## Time and measurement
+
+```text
+hlc_timestamp vector_clock g_counter pn_counter lww_register
+interval measurement bio_signal unit_vec3
+```
+
+## Binary
+
+```text
+bytes byte roaring_bitmap bit_vec sparse_csr
+```
+
+## Machine learning
+
+```text
+matrix tensor sparse_coo complex complex64 complex128
+quaternion dual embedding<N>
+```
+
+## Security
+
+```text
+secret tainted encrypted signed
+```
+
+`secret` and `tainted` mark the value. `encrypted` and `signed` record how a value is handled; nothing is decrypted or verified.
+
+## Aliases
+
+```text
+@type.Port = int32 and range<1, 65535>
+@strict
+8080 as Port
+```
+
+Remove one with `@deltype.Port`.
+
+## Unknown types
+
+An unregistered type name fails with "unknown type". Addons can add new ones; see [Extension API](/en/extensions/overview).
