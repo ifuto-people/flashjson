@@ -1,8 +1,15 @@
 {
   "name": "flashjson",
-  "version": "1.0.0",
-  "description": "FlashJson parser and .jsonbin codec",
+  "version": "1.0.1",
+  "description": "Parse JSON and .jsonbin (JustPack, zstd, LZ4, deflate) in JavaScript",
   "main": "flashjson.js",
-  "license": "UNLICENSED",
-  "repository": "https://github.com/ifuto-people/flashjson"
+  "keywords": ["json", "jsonbin", "flashjson", "parser"],
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ifuto-people/flashjson.git"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
 }

@@ -1,0 +1,12 @@
+{
+  "name": "ifuto-people/flashjson",
+  "description": "FlashJson parser and .jsonbin codec",
+  "type": "library",
+  "license": "proprietary",
+  "extra": {
+    "spdx": "LicenseRef-FlashJson-1.0"
+  },
+  "autoload": {
+    "files": ["flashjson.php"]
+  }
+}

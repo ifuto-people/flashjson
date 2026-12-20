@@ -4,5 +4,16 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
+    <PackageId>ifuto-people.FlashJson</PackageId>
+    <Version>1.0.1</Version>
+    <Authors>ifuto-people</Authors>
+    <Description>Parse JSON and .jsonbin (JustPack, zstd, LZ4, deflate) for .NET</Description>
+    <PackageProjectUrl>https://github.com/ifuto-people/flashjson</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/ifuto-people/flashjson</RepositoryUrl>
+    <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    <IsPackable>true</IsPackable>
   </PropertyGroup>
+  <ItemGroup>
+    <None Include="..\..\LICENSE" Pack="true" PackagePath="LICENSE" />
+  </ItemGroup>
 </Project>

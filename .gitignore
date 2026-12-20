@@ -5,3 +5,8 @@
 .serena
 __pycache__/
 *.pyc
+/libs/python/dist
+/libs/python/*.egg-info
+/libs/python/build
+editors/vscode/*.vsix
+editors/vscode/node_modules

@@ -1,9 +1,12 @@
 [project]
 name = "flashjson"
-version = "1.0.0"
-description = "FlashJson parser and .jsonbin codec"
-license = "LicenseRef-FlashJson-Proprietary"
+version = "1.0.1"
+description = "Parse JSON and .jsonbin (JustPack, zstd, LZ4, deflate) in Python"
+license = "LicenseRef-FlashJson-1.0"
 requires-python = ">=3.10"
+readme = "README.md"
+authors = [{ name = "ifuto-people" }]
+urls = { Homepage = "https://github.com/ifuto-people/flashjson" }
 
 [build-system]
 requires = ["setuptools>=68"]

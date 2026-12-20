@@ -1,18 +1,24 @@
 {
   "name": "flashjson",
   "displayName": "FlashJson",
-  "description": "FlashJson の強調表示、診断、整形、.jsonbin の展開",
-  "version": "1.0.0",
-  "publisher": "flashjson",
+  "description": "Syntax highlighting, diagnostics, formatting, and .jsonbin decoding for FlashJson and JSON",
+  "version": "1.0.1",
+  "publisher": "ifuto-people",
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ifuto-people/flashjson"
+  },
   "engines": { "vscode": "^1.85.0" },
-  "categories": ["Programming Languages"],
+  "categories": ["Programming Languages", "Formatters"],
+  "keywords": ["json", "jsonbin", "flashjson"],
   "main": "./extension.js",
-  "activationEvents": [],
+  "activationEvents": ["onLanguage:flashjson"],
   "contributes": {
     "languages": [
       {
         "id": "flashjson",
-        "aliases": ["FlashJson"],
+        "aliases": ["FlashJson", "flashjson"],
         "extensions": [".json"],
         "configuration": "./language-configuration.json"
       },
@@ -30,8 +36,14 @@
       }
     ],
     "commands": [
-      { "command": "flashjson.decodeBin", "title": "FlashJson: .jsonbin をテキストで開く" },
-      { "command": "flashjson.format", "title": "FlashJson: 整形" }
-    ]
+      { "command": "flashjson.decodeBin", "title": "FlashJson: Open .jsonbin as text" },
+      { "command": "flashjson.format", "title": "FlashJson: Format document" }
+    ],
+    "menus": {
+      "commandPalette": [
+        { "command": "flashjson.decodeBin", "when": "resourceExtname == .jsonbin" },
+        { "command": "flashjson.format", "when": "editorLangId == flashjson" }
+      ]
+    }
   }
 }

@@ -4,7 +4,7 @@ use crate::parse::{ParseOptions, Parsed};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
-pub const LICENSE: &str = "Copyright (c) 2026 ifuto-people. All rights reserved.";
+pub const LICENSE: &str = "FlashJson License 1.0. Copyright (c) 2026 ifuto-people.";
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 const API_VERSION: u32 = 1;
 

@@ -151,7 +151,7 @@ impl SerFn for BlobSer {
 #[test]
 fn license_is_fixed() {
     assert!(LICENSE.contains("ifuto-people"));
-    assert!(flashjson::ext::license().contains("All rights reserved"));
+    assert!(flashjson::ext::license().contains("FlashJson License 1.0"));
 }
 
 #[test]

@@ -1,0 +1,26 @@
+FlashJson License 1.0
+
+Copyright (c) 2026 ifuto-people
+
+日本語
+FlashJson はそのまま使うことができます。商用利用も構いません。
+ソースや配布物を改変すること、改変したものを再配布することはできません。
+改変していないコピーを、このライセンスと著作権表示を付けたまま共有することはできます。
+名前は FlashJson のままにしてください。保証はありません。
+
+English
+You may use FlashJson as published, including in commercial products.
+
+You may not modify the FlashJson source or distributed files, other than
+through the public Extension API without changing Core.
+
+You may not distribute modified versions, forks, or derivatives presented
+as FlashJson.
+
+You may share unmodified copies if you keep this license, the copyright
+notice, and the name FlashJson.
+
+This license does not grant trademark rights beyond calling the software
+FlashJson. The software is provided "as is", without warranty.
+
+If you do not follow these terms, the permission to use FlashJson ends.
