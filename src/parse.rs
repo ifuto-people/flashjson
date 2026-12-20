@@ -74,7 +74,14 @@ struct Anchor {
 }
 
 pub fn parse_source(src: &str, opt: &ParseOptions) -> Result<Parsed, Error> {
-    parse_source_inner(src, opt, false, &[])
+    let src = crate::ext::rewrite_src(src, opt).map_err(crate::ext::map_err)?;
+    if let Some(mut parsed) = crate::ext::try_parse(&src, opt).map_err(crate::ext::map_err)? {
+        crate::ext::after_parse(&mut parsed).map_err(crate::ext::map_err)?;
+        return Ok(parsed);
+    }
+    let mut parsed = parse_source_inner(&src, opt, false, &[])?;
+    crate::ext::after_parse(&mut parsed).map_err(crate::ext::map_err)?;
+    Ok(parsed)
 }
 
 fn parse_source_inner(

@@ -8,6 +8,7 @@ mod compress;
 mod data;
 mod ds;
 mod error;
+pub mod ext;
 mod gens;
 mod hash;
 mod jcs;
@@ -27,7 +28,7 @@ use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 
 pub use ast::{
-    Config, EmitOpts, Node, NodeKind, Profile, TypeExpr,
+    Config, EmitOpts, Node, NodeKind, Profile, Span, TypeExpr,
 };
 pub use bin::{BinaryStats, Document, Runtime};
 pub use error::{Error, ErrorKind, Warning};

@@ -305,6 +305,9 @@ impl<'a> Cx<'a> {
     }
 
     fn classify(&self, name: &str, args: &[TypeArg]) -> Result<Profile, Error> {
+        if crate::ext::has_type(name) {
+            return Ok(Profile::Full);
+        }
         if let Some(spec) = parse_int_name(name) {
             return Ok(int_profile(&spec));
         }
@@ -422,6 +425,9 @@ impl<'a> Cx<'a> {
     }
 
     fn apply_name(&mut self, node: &mut Node, name: &str, args: &[TypeArg]) -> Result<(), Error> {
+        if let Some(r) = crate::ext::try_type(name, node) {
+            return r;
+        }
         if let Some(spec) = parse_int_name(name) {
             if !args.is_empty() {
                 return Err(self.terr("この整数型に引数は不要です"));

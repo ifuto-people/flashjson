@@ -2,7 +2,7 @@
 name = "flashjson"
 version = "1.0.0"
 description = "FlashJson parser and .jsonbin codec"
-license = "MIT OR Apache-2.0"
+license = "LicenseRef-FlashJson-Proprietary"
 requires-python = ">=3.10"
 
 [build-system]

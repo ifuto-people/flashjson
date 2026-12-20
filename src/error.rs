@@ -11,6 +11,7 @@ pub enum ErrorKind {
     Assert,
     Io,
     Binary,
+    Ext,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -72,6 +73,7 @@ impl ErrorKind {
             Self::Assert => "表明エラー",
             Self::Io => "入出力エラー",
             Self::Binary => "バイナリエラー",
+            Self::Ext => "拡張エラー",
         }
     }
 }

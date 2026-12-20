@@ -7,15 +7,21 @@ use crate::jcs::{self, JcsFail};
 use crate::num::BigInt;
 
 pub fn to_json(node: &Node, opts: &EmitOpts) -> Result<String, Error> {
+    if let Some(text) = crate::ext::try_format("json", node, opts)? {
+        return crate::ext::rewrite_out(text);
+    }
     let mut out = String::new();
     write_json(&mut out, node, opts)?;
-    Ok(out)
+    crate::ext::rewrite_out(out)
 }
 
 pub fn to_flashjson(node: &Node, opts: &EmitOpts) -> Result<String, Error> {
+    if let Some(text) = crate::ext::try_format("flashjson", node, opts)? {
+        return crate::ext::rewrite_out(text);
+    }
     let mut out = String::new();
     write_flashjson(&mut out, node, opts)?;
-    Ok(out)
+    crate::ext::rewrite_out(out)
 }
 
 fn jcs_err(err: JcsFail) -> Error {

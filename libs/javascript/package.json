@@ -3,6 +3,6 @@
   "version": "1.0.0",
   "description": "FlashJson parser and .jsonbin codec",
   "main": "flashjson.js",
-  "license": "MIT OR Apache-2.0",
+  "license": "UNLICENSED",
   "repository": "https://github.com/ifuto-people/flashjson"
 }
