@@ -1,0 +1,15 @@
+[package]
+name = "flashjson"
+version = "1.0.0"
+edition = "2024"
+description = "FlashJson parser, validator, and @binparse in-memory binary runtime"
+license = "MIT OR Apache-2.0"
+rust-version = "1.85"
+repository = "https://github.com/ifuto-people/flashjson"
+readme = "README.md"
+
+[dependencies]
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

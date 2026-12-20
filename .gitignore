@@ -1,0 +1,7 @@
+/target
+/libs/rust/target
+/libs/csharp/bin
+/libs/csharp/obj
+.serena
+__pycache__/
+*.pyc

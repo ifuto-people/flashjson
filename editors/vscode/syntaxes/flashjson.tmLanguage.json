@@ -1,0 +1,56 @@
+{
+  "scopeName": "source.flashjson",
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#directive" },
+    { "include": "#generator" },
+    { "include": "#tagged" },
+    { "include": "#string" },
+    { "include": "#number" },
+    { "include": "#keyword" },
+    { "include": "#operator" }
+  ],
+  "repository": {
+    "comment": {
+      "patterns": [
+        { "name": "comment.line.documentation.flashjson", "match": "///.*$" },
+        { "name": "comment.line.double-slash.flashjson", "match": "//.*$" },
+        { "name": "comment.block.flashjson", "begin": "/\\*", "end": "\\*/" }
+      ]
+    },
+    "directive": {
+      "name": "keyword.control.directive.flashjson",
+      "match": "@[A-Za-z_][A-Za-z0-9_.]*"
+    },
+    "generator": {
+      "name": "entity.name.function.generator.flashjson",
+      "match": ";[A-Za-z_][A-Za-z0-9_]*"
+    },
+    "tagged": {
+      "name": "string.quoted.double.tagged.flashjson",
+      "match": "\\b(?:sha256|semver|email|ipv4|ipv6|color|ulid|dur|hex|b64|re|d|t|u)\"(?:\\\\.|[^\"\\\\])*\""
+    },
+    "string": {
+      "name": "string.quoted.double.flashjson",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [{ "name": "constant.character.escape.flashjson", "match": "\\\\." }]
+    },
+    "number": {
+      "name": "constant.numeric.flashjson",
+      "match": "[+-]?(?:0|[1-9][0-9_]*)(?:\\.[0-9_]+)?(?:[eE][+-]?[0-9]+)?[A-Za-z%/]*"
+    },
+    "keyword": {
+      "patterns": [
+        { "name": "constant.language.flashjson", "match": "\\b(?:true|false|null|NaN|Infinity)\\b" },
+        { "name": "keyword.other.as.flashjson", "match": "\\bas\\b" },
+        { "name": "variable.other.env.flashjson", "match": "\\$env\\b" },
+        { "name": "entity.name.type.anchor.flashjson", "match": "[&*][A-Za-z_][A-Za-z0-9_]*" }
+      ]
+    },
+    "operator": {
+      "name": "keyword.operator.flashjson",
+      "match": "\\?\\?|\\.\\.\\.?=?|=>|="
+    }
+  }
+}

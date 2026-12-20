@@ -1,0 +1,37 @@
+{
+  "name": "flashjson",
+  "displayName": "FlashJson",
+  "description": "FlashJson の強調表示、診断、整形、.jsonbin の展開",
+  "version": "1.0.0",
+  "publisher": "flashjson",
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Programming Languages"],
+  "main": "./extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "languages": [
+      {
+        "id": "flashjson",
+        "aliases": ["FlashJson"],
+        "extensions": [".json"],
+        "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "flashjson-bin",
+        "aliases": ["FlashJson binary"],
+        "extensions": [".jsonbin"]
+      }
+    ],
+    "grammars": [
+      {
+        "language": "flashjson",
+        "scopeName": "source.flashjson",
+        "path": "./syntaxes/flashjson.tmLanguage.json"
+      }
+    ],
+    "commands": [
+      { "command": "flashjson.decodeBin", "title": "FlashJson: .jsonbin をテキストで開く" },
+      { "command": "flashjson.format", "title": "FlashJson: 整形" }
+    ]
+  }
+}
